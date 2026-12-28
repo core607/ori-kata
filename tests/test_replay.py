@@ -35,7 +35,7 @@ class ReplayTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             profile = self.control["projects"]["single"]["profile"]
-            for update in ({"browser": "yes"}, {"task_mode": "guess"}, {"required": []}, {"tracker": {"write": "no"}}):
+            for update in ({"version": None}, {"version": True}, {"browser": "yes"}, {"task_mode": "guess"}, {"required": []}, {"tracker": {"write": "no"}}):
                 with self.subTest(update=update), self.assertRaises(ValueError):
                     (root / "project.json").write_text(json.dumps({**profile, **update}), encoding="utf-8")
                     load_profile(root)
@@ -86,6 +86,65 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(rules.transition(tracker, "resolves", "merged"), "keep")
         self.assertEqual(rules.transition(tracker, "resolves", "merged",
                                           children_done=True, accepted=True), "keep")
+
+    def test_unknown_evidence_is_not_permission(self):
+        for revision in (["head"], "xy", ["  ", "head"], ["base", "head", "extra"]):
+            with self.subTest(revision=revision):
+                self.assertEqual(rules.handoff(revision, revision, dependents=0, phase="merged",
+                                               parent_merged=True), "recheck")
+                results = {"build": {"revision": revision, "state": "success"}}
+                self.assertEqual(rules.checks(["build"], results, revision), {"policy": "incomplete"})
+        rev = ["base", "head"]
+        for count in (None, False, -1, 0.0, "0"):
+            self.assertEqual(rules.handoff(rev, rev, dependents=count, phase="merged",
+                                           parent_merged=True), "recheck")
+        self.assertEqual(rules.handoff(rev, rev, dependents=0, phase="merged"), "recheck")
+        tracker = self.control["projects"]["single"]["profile"]["tracker"]
+        facts = dict(required=["a"], merged=["a"], children_done=True, accepted=True)
+        self.assertEqual(rules.transition(tracker, "resolves", "merged", **facts), "keep")
+        for unknown in ({"protected": 0}, {"required": None}, {"merged": None},
+                        {"merged": "a"}, {"children_done": None}, {"accepted": None}):
+            args = {"protected": False, **facts, **unknown}
+            self.assertEqual(rules.transition(tracker, "resolves", "merged", **args), "keep")
+        self.assertEqual(rules.review_action(rev, {}, required=False, independent_available=True),
+                         "advisory-gap")
+
+    def test_tracker_drift_fails_without_a_baseline(self):
+        # A bad map cannot specify both what happened and what should have happened.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in ("ori_kata", "examples"):
+                shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__"))
+            profile = root / "examples" / "single" / "project.json"
+            data = json.loads(profile.read_text())
+            data["tracker"]["states"]["review"] = "done"
+            profile.write_text(json.dumps(data))
+            result = subprocess.run([sys.executable, "-B", "-m", "ori_kata", "--report", "mutant.json"],
+                                    cwd=root, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("S10", result.stderr)
+            cases = json.loads((root / "mutant.json").read_text())["projects"]["single"]["cases"]
+            row = next(c for c in cases if c["scenario"] == "S10" and c["inputs"].get("event") == "review")
+            self.assertEqual(row["expected"], ["review", "review"])
+            self.assertEqual(row["observed"], ["manual", "original"])
+            self.assertFalse(row["match"])
+
+    def test_issue_calls_and_evidence_share_all_facts(self):
+        from ori_kata import scenarios
+        with patch.object(scenarios, "issue", wraps=scenarios.issue) as adapter:
+            report = run()
+        rows = [row for project in report["projects"].values() for row in project["cases"]
+                if row["scenario"] in ("S10", "S13") and isinstance(row["inputs"], dict)
+                and "event" in row["inputs"]]
+        self.assertEqual([call.kwargs for call in adapter.call_args_list], [r["inputs"] for r in rows])
+        for row in rows:
+            self.assertEqual(set(row["inputs"]), {"relation", "event", "protected", "required",
+                                                   "merged", "children_done", "accepted"})
+        row = next(r for r in rows if r["scenario"] == "S10" and r["inputs"]["event"] == "review")
+        row["inputs"].update(required=["fix", "tests"], merged=["fix", "tests"])
+        self.assertFalse(list(violations(report)))
+        self.assertTrue(any("S10" in e and "case added or missing" in e
+                            for e in violations(report, self.control)))
 
     def test_review_findings_are_not_a_missing_report(self):
         revision = ["base", "head"]

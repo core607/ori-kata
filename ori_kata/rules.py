@@ -30,23 +30,35 @@ def entry(root: Path, relative: str):
     return "declared" if path.is_file() else "missing"
 
 
-def handoff(revision, approval, *, dependents, phase):
-    """A revision includes both the base and the head."""
-    if not revision or not all(revision) or revision != approval:
+def _names(items):
+    return isinstance(items, (list, tuple)) and all(isinstance(x, str) and x.strip() for x in items)
+
+
+def _revision(value):
+    return _names(value) and len(value) == 2
+
+
+def handoff(revision, approval, *, dependents, phase, parent_merged=None):
+    """An independent change supplies True once the absence of a parent is verified."""
+    if not _revision(revision) or revision != approval:
         return "recheck"
+    if type(dependents) is not int or dependents < 0 or type(parent_merged) is not bool:
+        return "recheck"
+    if parent_merged is not True or phase == "queued":
+        return "wait"
     if phase == "merged":
         return "keep-branch" if dependents else "eligible-for-cleanup"
-    return "wait" if phase == "queued" else "verify-checks"
+    return "verify-checks" if phase == "open" else "recheck"
 
 
 def checks(required, results, revision):
     """Return all gaps, including missing results. Never run optional jobs."""
-    if not required or not revision or not all(revision):
+    if not _names(required) or not required or not _revision(revision) or not isinstance(results, dict):
         return {"policy": "incomplete"}
     gaps = {}
     for name in required:
         result = results.get(name)
-        if not result:
+        if not isinstance(result, dict) or not result:
             gaps[name] = "missing"
         elif result.get("revision") != revision:
             gaps[name] = "stale"
@@ -92,18 +104,23 @@ def task_action(mode, request, *, lookup=None, can_file=False):
     return "hold"
 
 
-def transition(tracker, relation, event, *, protected=False,
+def transition(tracker, relation, event, *, protected=None,
                required=(), merged=(), children_done=False, accepted=False):
-    if protected or relation != "resolves" or event == "queued":
+    if protected is not False or relation != "resolves" or event not in ("review", "changes", "merged"):
         return "keep"
     if event == "merged" and not (
-        required and set(required).issubset(merged)
+        _names(required) and required and _names(merged) and set(required).issubset(merged)
         and children_done is True and accepted is True
     ):
         return "keep"
-    if not tracker["write"] or event not in tracker["states"]:
+    states = tracker.get("states")
+    if tracker.get("write") is not True or not isinstance(states, dict):
         return "manual"
-    return tracker["states"][event]
+    state = states.get(event)
+    if (not isinstance(state, str) or not state.strip() or not states.get("merged")
+            or event != "merged" and state == states["merged"]):
+        return "manual"
+    return state
 
 
 def compatibility(*, released_break, historic_data):
@@ -127,11 +144,12 @@ def advisory(*, enabled, trusted, authorized):
     return enabled is True and trusted is True and authorized is True
 
 
-def review_action(revision, report, *, required, independent_available):
+def review_action(revision, report, *, required, independent_available,
+                  independent_wanted=False, independent_authorized=False):
     """Choose review evidence, not permission to merge. Other gates still apply."""
-    if not revision or len(revision) != 2 or not all(revision):
+    if not _revision(revision):
         return "inspect-diff"
-    if (report.get("kind") == "code-review" and report.get("covers_diff") is True
+    if (isinstance(report, dict) and report.get("kind") == "code-review" and report.get("covers_diff") is True
             and report.get("trusted") is True and report.get("revision") == revision):
         if report.get("state") == "changes-requested":
             return "verify-findings"
@@ -139,7 +157,7 @@ def review_action(revision, report, *, required, independent_available):
             return "reuse-and-verify"
     if required is not False:
         return "missing-required-review"
-    if independent_available is True:
+    if independent_available is True and independent_wanted is True and independent_authorized is True:
         return "request-independent-review"
     return "advisory-gap"
 

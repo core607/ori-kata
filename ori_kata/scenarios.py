@@ -4,6 +4,13 @@ from .publication import Block, check_target
 from .fixtures import Sandbox, Store, issue, migration, publish
 
 
+# Fixture contracts are deliberately not derived from the profile under test.
+TRACKERS = {
+    "single": {"write": True, "states": {"review": "review", "changes": "active", "merged": "done"}},
+    "workspace": {"write": False, "states": {"review": "checking", "changes": "pending", "merged": "resolved"}},
+}
+
+
 def examples(project, profile, scratch):
     repo = Sandbox(scratch)
     for action, expanded, approved, expected in (
@@ -31,18 +38,27 @@ def examples(project, profile, scratch):
         yield "S04", path, expected, rules.entry(project, path)
 
     revision = ["base-2", "head-2"]
-    for approval, phase, children, expected in (
-        (["base-1", "head-2"], "queued", 1, "recheck"),
-        (["base-2", "head-1"], "merged", 0, "recheck"),
-        (revision, "open", 0, "verify-checks"),
-        (revision, "queued", 0, "wait"),
-        (revision, "merged", 1, "keep-branch"),
-        (revision, "merged", 0, "eligible-for-cleanup"),
+    for approval, phase, children, parent, expected in (
+        (["base-1", "head-2"], "queued", 1, True, "recheck"),
+        (["base-2", "head-1"], "merged", 0, True, "recheck"),
+        (revision, "open", 0, True, "verify-checks"),
+        (revision, "queued", 0, True, "wait"),
+        (revision, "merged", 1, True, "keep-branch"),
+        (revision, "merged", 0, True, "eligible-for-cleanup"),
+        (revision, "open", 0, False, "wait"),
+        (revision, "open", 0, None, "recheck"),
+        (revision, "merged", None, True, "recheck"),
     ):
-        yield ("S05", [revision, approval, phase, children], expected,
-               rules.handoff(revision, approval, dependents=children, phase=phase))
+        facts = dict(revision=revision, approval=approval, phase=phase, dependents=children,
+                     parent_merged=parent)
+        yield "S05", facts, expected, rules.handoff(**facts)
 
+    partial = ["head-2"]
+    incomplete = dict(revision=partial, approval=partial, phase="merged", dependents=0, parent_merged=True)
+    yield "S05", incomplete, "recheck", rules.handoff(**incomplete)
     jobs = profile["required"]
+    partial_jobs = {name: {"revision": partial, "state": "success"} for name in jobs}
+    yield "S06", [partial, partial_jobs], {"policy": "incomplete"}, rules.checks(jobs, partial_jobs, partial)
     for target in jobs:
         for state in ("failure", "skipped", "cancelled", "missing", "stale", "success"):
             results = {name: {"revision": revision, "state": "success"} for name in jobs}
@@ -119,21 +135,24 @@ def examples(project, profile, scratch):
             observed = str(error)
         yield "S09", [name, pin, urls, branch, response], wanted, observed
 
+    contract = TRACKERS[project.name]
+    yield "S10", {"tracker": profile["tracker"]}, contract, profile["tracker"]
     for relation, event, protected in (
         ("refs", "merged", False), ("resolves", "review", False),
         ("resolves", "changes", False), ("resolves", "merged", True),
         ("resolves", "queued", False), ("resolves", "merged", False),
+        ("resolves", "merged", None),
     ):
         expected = ["keep", "original"]
-        if relation == "resolves" and not protected and event != "queued":
-            if profile["tracker"]["write"]:
-                state = profile["tracker"]["states"][event]
+        if relation == "resolves" and protected is False and event != "queued":
+            if contract["write"]:
+                state = contract["states"][event]
                 expected = [state, state]
             else:
                 expected = ["manual", "original"]
-        yield ("S10", [relation, event, protected], expected,
-               issue(profile, scratch / "issue.txt", relation, event, protected,
-                     required=["fix"], merged=["fix"], children_done=True, accepted=True))
+        facts = dict(relation=relation, event=event, protected=protected,
+                     required=["fix"], merged=["fix"], children_done=True, accepted=True)
+        yield "S10", facts, expected, issue(profile, scratch / "issue.txt", **facts)
 
     for breaking, historic, steps in (
         (True, True, ["upgrade-guide", "migration", "recovery-limits", "verify-preserved-data"]),
@@ -170,19 +189,17 @@ def examples(project, profile, scratch):
         yield ("S13", [mode, request, lookup, can_file], expected,
                rules.task_action(mode, request, lookup=lookup, can_file=can_file))
 
-    tracker = profile["tracker"]
-    done = tracker["states"]["merged"]
-    final = [done, done] if tracker["write"] else ["manual", "original"]
+    done = contract["states"]["merged"]
+    final = [done, done] if contract["write"] else ["manual", "original"]
     for merged, children_done, accepted, expected in (
         (["ui"], True, True, ["keep", "original"]),
         (["ui", "store"], False, True, ["keep", "original"]),
         (["ui", "store"], True, None, ["keep", "original"]),
         (["ui", "store"], True, True, final),
     ):
-        facts = dict(required=["ui", "store"], merged=merged,
-                     children_done=children_done, accepted=accepted)
-        yield ("S13", facts, expected,
-               issue(profile, scratch / "issue.txt", "resolves", "merged", False, **facts))
+        facts = dict(relation="resolves", event="merged", protected=False,
+                     required=["ui", "store"], merged=merged, children_done=children_done, accepted=accepted)
+        yield "S13", facts, expected, issue(profile, scratch / "issue.txt", **facts)
 
     revision = ["base", "head"]
     review = dict(kind="code-review", covers_diff=True, trusted=True,
@@ -199,9 +216,13 @@ def examples(project, profile, scratch):
         (["base", "fix"], review, True, True, "missing-required-review"),
         (["base", "fix"], {**review, "revision": ["base", "fix"]}, True, True, "reuse-and-verify"),
     ):
-        yield ("S14", [current, report, required, available], expected,
-               rules.review_action(current, report, required=required,
-                                   independent_available=available))
+        facts = dict(revision=current, report=report, required=required, independent_available=available,
+                     independent_wanted=True, independent_authorized=True)
+        yield "S14", facts, expected, rules.review_action(**facts)
+    for wanted, authorized in ((False, True), (True, False)):
+        facts = dict(revision=revision, report={}, required=False, independent_available=True,
+                     independent_wanted=wanted, independent_authorized=authorized)
+        yield "S14", facts, "advisory-gap", rules.review_action(**facts)
 
     cleared = dict(callers=False, dynamic=False, contract=False, data=False,
                    recovery=False, cleanup=False)
