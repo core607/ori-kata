@@ -1,21 +1,86 @@
-import re
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from ori_kata.references import SKILLS, closure, inspect
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class PublishingTest(unittest.TestCase):
     def test_document_links(self):
-        for folder in ("docs", ".agents", ".github", "examples", "."):
-            for page in (ROOT / folder).glob("*.md" if folder == "." else "**/*.md"):
-                for link in re.findall(r"\]\(([^)]+)\)", page.read_text(encoding="utf8")):
-                    parsed = urlparse(link)
-                    if parsed.scheme == "https":
-                        continue
-                    target = (page.parent / unquote(parsed.path)).resolve()
-                    self.assertTrue(target.is_relative_to(ROOT) and target.is_file(), (page, link))
+        graph = inspect(ROOT)
+        self.assertEqual(len(graph), 8)
+        self.assertEqual({name: deps for name, deps in graph.items() if deps},
+                         {"delivery-check": {"publication-safety"}})
+        for name in graph:
+            for page in ("README.md", "AGENTS.md"):
+                self.assertIn(f"({SKILLS}/{name}/SKILL.md)", (ROOT / page).read_text(encoding="utf8"))
+
+    def test_portable_closures_in_renamed_projects(self):
+        graph = inspect(ROOT)
+        for name in graph:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                project = Path(tmp) / "another project"
+                def install(skill):
+                    shutil.copytree(ROOT / SKILLS / skill, project / SKILLS / skill)
+                install(name)
+                if graph[name]:
+                    with self.assertRaisesRegex(ValueError, "missing"):
+                        inspect(project, skills_only=True)
+                    for dep in closure(graph, name) - {name}:
+                        install(dep)
+                self.assertEqual(set(inspect(project, skills_only=True)), closure(graph, name))
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "a fresh project"
+            shutil.copytree(ROOT / SKILLS, project / SKILLS)
+            self.assertEqual(inspect(project, skills_only=True), graph)
+
+    def test_real_link_destinations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            shutil.copytree(ROOT / SKILLS, root / SKILLS)
+            page = root / "docs" / "page.md"
+            page.parent.mkdir()
+            target = root / "标题 (copy).md"
+            target.write_text("# 项目 范围\n# 项目 范围\n", encoding="utf8")
+            good = "../标题%20(copy).md#项目-范围-1"
+            page.write_text(f"[ok]({good})\n![image][a]\n[a]: {good}\n", encoding="utf8")
+            inspect(root)
+            for dest in ("../missing.md", good + "x", "../../project/标题%20(copy).md",
+                         "http://example.invalid", "file:///docs", "//example.invalid/a",
+                         "/absolute", "~/a", "C:/a", r"C:\dir", r"\\host\a", "%5c%5chost%5ca",
+                         "%2fetc", "%252e%252e/%2e%2e/out", "../%2e%2e/out", "&sol;outside"):
+                with self.subTest(dest=dest), self.assertRaises(ValueError):
+                    page.write_text(f"[bad]({dest})", encoding="utf8")
+                    inspect(root)
+            for text in ("[bad][id]", "[id]: ../broken", "read ../bad.md", "`../missing.md`",
+                         "https://example.invalid", "<a href='stray'>", "see /outside/a.md"):
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    page.write_text(text, encoding="utf8")
+                    inspect(root)
+            outside = Path(tmp) / "other.md"
+            outside.write_text("outside")
+            (root / "escape.md").symlink_to(outside)
+            page.write_text("[link](../escape.md)")
+            with self.assertRaises(ValueError):
+                inspect(root)
+
+    def test_undeclared_unused_and_circular_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            shutil.copytree(ROOT / SKILLS, project / SKILLS)
+            page = project / SKILLS / "delivery-check" / "SKILL.md"
+            original = page.read_text()
+            for text in (original.replace("metadata:\n  requires: publication-safety\n", ""),
+                         original.replace("requires: publication-safety", "requires: code-review"),
+                         original.replace("requires: publication-safety", "requires: ../wrong"),
+                         original + "\n[other](../verify-change/SKILL.md)"):
+                page.write_text(text)
+                with self.assertRaises(ValueError):
+                    inspect(project)
+            with self.assertRaisesRegex(ValueError, "circular"):
+                closure({"a": {"b"}, "b": {"a"}}, "a")
 
     def test_portable_procedures(self):
         for skill in (ROOT / ".agents/skills").glob("*/SKILL.md"):

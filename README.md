@@ -6,21 +6,22 @@ Ori-Kata 是一套面向 AI 辅助开发的工程规范。它要解决一个实�
 
 **八个可复用 Skill，两个隔离样例，十五组行为对照。** [查看回放结果与边界](docs/replay.md)。
 
-[首期计划](https://github.com/core607/ori-kata/milestone/1) · [回放场景](docs/scenarios.md) · [参考项目与取舍](docs/baseline.md)
+[回放场景](docs/scenarios.md) · [参考项目与取舍](docs/baseline.md)
 
 ## 从这里开始
 
-- **给项目接入**：阅读[接入指南](docs/adoption.md)，按需选用 [任务管理](.agents/skills/task-management/SKILL.md)、[代码评审](.agents/skills/code-review/SKILL.md)、[主动简化](.agents/skills/find-simplifications/SKILL.md)、[范围判断](.agents/skills/review-scope/SKILL.md)、[决策维护](.agents/skills/decision-care/SKILL.md)、[行为验证](.agents/skills/verify-change/SKILL.md)、[发布安全](.agents/skills/publication-safety/SKILL.md)、[交付核对](.agents/skills/delivery-check/SKILL.md)。
+- **给项目接入**：阅读[接入指南](docs/adoption.md)，按依赖选用（[最小集合](docs/adoption.md#最小移植集合)），无需在线读规则： [任务管理](.agents/skills/task-management/SKILL.md)、[代码评审](.agents/skills/code-review/SKILL.md)、[主动简化](.agents/skills/find-simplifications/SKILL.md)、[范围判断](.agents/skills/review-scope/SKILL.md)、[决策维护](.agents/skills/decision-care/SKILL.md)、[行为验证](.agents/skills/verify-change/SKILL.md)、[发布安全](.agents/skills/publication-safety/SKILL.md)、[交付核对](.agents/skills/delivery-check/SKILL.md)。
 - **防止发错仓库**：用[发布预检](docs/publication.md)比对独立批准的仓库 ID、归属、可见性和目标分支。检查提交历史中的已删内容；只读，不推送。
-- **准备迁移**：根据[流程账本](docs/preservation.md)核对旧入口、触发条件、例外及责任方。不要求照搬参考工程的全部配置。
+- **准备迁移**：根据[流程账本](docs/preservation.md)核对旧入口、触发条件、例外及责任方。这是维护者的研究资料，接入项目不用复制。
 - **验证判断**：在仓库根目录用 Python 3.10+ 和 Git 2.28+ 运行下面的命令。只使用标准库、合成数据和临时本地仓库。
 
 ```sh
+python3 -m ori_kata.references
 python3 -m ori_kata
 python3 -m unittest discover -s tests -v
 ```
 
-第一条跑两个样例；第二条还会故意破坏部分判断，检验错误能否被发现。执行器只验证可观察的规则样例，不解析自然语言来判断助手是否合规，也不连接真实审批或发布服务。
+第一条离线检查仓内引用与 Skill 依赖；第二条跑两个样例；第三条还会故意破坏部分判断，检验错误能否被发现。执行器只验证可观察的规则样例，不解析自然语言来判断助手是否合规，也不连接真实审批或发布服务。
 
 ## 什么放在哪里
 

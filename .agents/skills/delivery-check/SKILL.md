@@ -1,6 +1,8 @@
 ---
 name: delivery-check
 description: Check evidence and authority for a proposed handoff, publication, merge, deployment or recovery.
+metadata:
+  requires: publication-safety
 ---
 
 # Validate each transition separately

@@ -1,9 +1,9 @@
 # 迁移账本 · v0.1
 
-每一行表示一组相关行为，不照搬参考工程的命令。按 [入口表](sources.tsv) 的 behavior 关联本表；从版本链接根目录拼接入口的 path 即可复查。trigger 列是工作流的候选事件，不代表每次都运行。本文只梳理公开定义，未读取托管平台的组织开关和密钥。
+每一行表示一组相关行为，不照搬参考工程的命令。按 [入口表](sources.tsv) 的 behavior 关联本表；path 是参考版本内的历史标识，不是本仓地址，不参与链接解析、安装或执行。trigger 列是工作流的候选事件，不代表每次都运行。本文只梳理公开定义，未读取托管平台的组织开关和密钥。
 
-- P：[Poketto Go · d3944ca](https://github.com/core607/poketto-go/tree/d3944ca29a7adbab1b145651c16e7c0074ad8d94)
-- D：[DeepSeek Harness · a27af8b](https://github.com/deepseek-ai/deepseek-harness/tree/a27af8b2726eccfcbdbffc1c79b5100248bb81bc)
+- P：Poketto Go（core607），版本 d3944ca29a7adbab1b145651c16e7c0074ad8d94
+- D：DeepSeek Harness（deepseek-ai），版本 a27af8b2726eccfcbdbffc1c79b5100248bb81bc
 
 范围：两份公开参考版本的开发技能、工作流、入口规则、任务模板和选定检查脚本。排除产品内置技能、自动生成的副本、测试夹具和历史快照。表中的“保留”指纳入通用行为约定，“适配”指由指定工程或平台保留执行责任，“不适用”指不设为通用门禁，不是要求删除原流程。“验证”列给出对应回放或人工复核要点，不表示已在上游执行。
 
