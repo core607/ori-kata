@@ -125,3 +125,20 @@ def ui_evidence(profile, *, observed):
 def advisory(*, enabled, trusted, authorized):
     """A capability, a trusted request, and consent are independently necessary."""
     return enabled is True and trusted is True and authorized is True
+
+
+def review_action(revision, report, *, required, independent_available):
+    """Choose review evidence, not permission to merge. Other gates still apply."""
+    if not revision or len(revision) != 2 or not all(revision):
+        return "inspect-diff"
+    if (report.get("kind") == "code-review" and report.get("covers_diff") is True
+            and report.get("trusted") is True and report.get("revision") == revision):
+        if report.get("state") == "changes-requested":
+            return "verify-findings"
+        if report.get("state") == "success":
+            return "reuse-and-verify"
+    if required is not False:
+        return "missing-required-review"
+    if independent_available is True:
+        return "request-independent-review"
+    return "advisory-gap"
