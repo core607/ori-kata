@@ -1,0 +1,6 @@
+{
+  "name": "single", "version": 1,
+  "check_entry": "VERIFY.md", "required": ["contract"], "advisory": false,
+  "tracker": {"write": true, "states": {"review": "review", "changes": "active", "merged": "done"}},
+  "browser": true, "screenshots": false
+}

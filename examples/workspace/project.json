@@ -1,0 +1,6 @@
+{
+  "name": "workspace", "version": 1,
+  "check_entry": "modules/service/checks/VERIFY.md", "required": ["unit", "integration"], "advisory": false,
+  "tracker": {"write": false, "states": {"review": "checking", "changes": "pending", "merged": "resolved"}},
+  "browser": false, "screenshots": true
+}

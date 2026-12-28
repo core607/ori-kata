@@ -8,3 +8,10 @@ Start with the [project scope](README.md). Read the [baseline](docs/baseline.md)
 - Record enduring trade-offs that a future maintainer cannot infer from code or tests. Update the existing rationale when it still holds. If a decision reverses, explain why and link the two decisions. Do not require a new note for every PR.
 - Verify the candidate against the same inputs as the baseline. Distinguish observed behavior, simulated behavior and untested claims. An unavailable check is not a pass.
 - Use synthetic or public examples. Review all outgoing commits, paths, links, branch names and media for disclosure. Never publish private material.
+
+## Route a task
+
+- For review or a change in scope use [review-scope](.agents/skills/review-scope/SKILL.md).
+- Before delivery use [verify-change](.agents/skills/verify-change/SKILL.md) for affected behavior and [delivery-check](.agents/skills/delivery-check/SKILL.md) for the transition itself.
+- Use [decision-care](.agents/skills/decision-care/SKILL.md) for a lasting trade-off, an existing note affected by a change, or an explicit audit.
+- Local project checks run from the root: `python3 -m unittest discover -s tests -v`, `python3 -m ori_kata.audit docs docs`. See the [integration guide](docs/adoption.md) for portable versus project-specific responsibilities.
