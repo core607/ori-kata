@@ -183,3 +183,22 @@ def examples(project, profile, scratch):
                      children_done=children_done, accepted=accepted)
         yield ("S13", facts, expected,
                issue(profile, scratch / "issue.txt", "resolves", "merged", False, **facts))
+
+    revision = ["base", "head"]
+    review = dict(kind="code-review", covers_diff=True, trusted=True,
+                  revision=revision, state="success")
+    for current, report, required, available, expected in (
+        (revision, review, False, True, "reuse-and-verify"),
+        (revision, review, True, False, "reuse-and-verify"),
+        (revision, {**review, "kind": "build"}, False, True, "request-independent-review"),
+        (revision, {**review, "covers_diff": False}, False, False, "advisory-gap"),
+        (revision, {**review, "trusted": False}, True, True, "missing-required-review"),
+        (revision, {**review, "state": "skipped"}, True, False, "missing-required-review"),
+        (revision, {}, False, False, "advisory-gap"),
+        (["new-base", "head"], review, True, True, "missing-required-review"),
+        (["base", "fix"], review, True, True, "missing-required-review"),
+        (["base", "fix"], {**review, "revision": ["base", "fix"]}, True, True, "reuse-and-verify"),
+    ):
+        yield ("S14", [current, report, required, available], expected,
+               rules.review_action(current, report, required=required,
+                                   independent_available=available))

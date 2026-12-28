@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from .scenarios import examples
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENARIOS = {f"S{i:02}" for i in range(1, 14)}
+SCENARIOS = {f"S{i:02}" for i in range(1, 15)}
 LIMITS = {
     "S01": "Local checkout and a local reference, not a hosting API.",
     "S02": "Scope is supplied by the fixture, not inferred from language.",
@@ -23,6 +23,7 @@ LIMITS = {
     "S11": "Plan and one synthetic legacy reader only, not product migration.",
     "S12": "Evidence policy only; no browser or screenshot was used.",
     "S13": "Synthetic requests, search results and acceptance facts; no real tracker writes.",
+    "S14": "Synthetic CI reports and reviewer availability; no reviewer invocation or real approval.",
 }
 
 
