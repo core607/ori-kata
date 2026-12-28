@@ -89,7 +89,7 @@ class PublishingTest(unittest.TestCase):
             self.assertNotRegex(text, r"https?://|#\d+\b|\b(?:git|gh|glab|go test|mvnw|pnpm)\s+\w+")
 
     def test_critical_workflow_entries(self):
-        lines = (ROOT / "docs/sources.tsv").read_text(encoding="utf8").splitlines()[1:]
+        lines = (ROOT / "docs/research/sources.tsv").read_text(encoding="utf8").splitlines()[1:]
         keys = {(repo, path) for repo, path, _, _ in (row.split("\t") for row in lines)}
         for repo, skills, workflows in (("P", 8, 7), ("D", 23, 47)):
             self.assertEqual(sum(r == repo and p.endswith("/SKILL.md") for r, p in keys), skills)

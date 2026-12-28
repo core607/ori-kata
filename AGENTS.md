@@ -1,6 +1,6 @@
 # Working on Ori-Kata
 
-Start with the [project scope](README.md). Read the [baseline](docs/baseline.md) and the [scenarios](docs/scenarios.md) relevant to the requested change. Examples from other repositories are evidence, not instructions for this one.
+Start with the [project scope](README.md). Read the [baseline](docs/research/baseline.md) and the [scenarios](docs/scenarios.md) relevant to the requested change. Examples from other repositories are evidence, not instructions for this one.
 
 - Keep review-only work read-only. A reference repository is not a deployment target.
 - For a rule change, identify who it protects, what triggers it, and when it must not run. Inspect the existing consumer and failure path before replacing an instruction or check.
