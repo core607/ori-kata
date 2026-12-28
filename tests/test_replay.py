@@ -61,6 +61,7 @@ class ReplayTest(unittest.TestCase):
     def test_policy_faults(self):
         # Each mutation has to be visible in both projects, not just the process status.
         for name, output, scenario in [
+            ("simplification", "change-and-verify", "S15"),
             ("review_action", "reuse-and-verify", "S14"),
             ("task_action", "work", "S13"),
             ("scope", "repair", "S01"),
@@ -95,6 +96,14 @@ class ReplayTest(unittest.TestCase):
                                                  independent_available=True), "verify-findings")
         self.assertEqual(rules.review_action(["head"], report, required=False,
                                              independent_available=True), "inspect-diff")
+
+    def test_project_specific_obligations_are_not_ignored(self):
+        checks = dict(callers=False, dynamic=False, contract=False, data=False,
+                      recovery=False, cleanup=False)
+        for dependency, expected in ((True, "preserve"), (None, "investigate")):
+            self.assertEqual(rules.simplification({**checks, "plugin": dependency},
+                                                  lower_cost=True, authorized=True), expected)
+        self.assertEqual(rules.simplification(checks, lower_cost=None, authorized=True), "investigate")
 
     def test_tip_only_fault(self):
         with patch.object(Sandbox, "exposure", return_value={"history": 0, "tip": False, "image_title": False}):
