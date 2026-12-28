@@ -1,10 +1,28 @@
 """Compare a proposed workflow ledger to a trusted source snapshot."""
 import argparse
 import csv
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
+
+
+def research(root):
+    # Accept either the current docs directory or an older, flat ledger snapshot.
+    return root / "research" if (root / "research").is_dir() else root
+
+
+def provenance(root):
+    versions = {}
+    for line in (research(root) / "preservation.md").read_text(encoding="utf-8").splitlines():
+        match = re.fullmatch(r"- ([A-Z])：(.+?[ /])([0-9a-f]{40})\)?", line)
+        if match:
+            if match[1] in versions:
+                raise ValueError("duplicate provenance")
+            versions[match[1]] = match[2], match[3]
+    return versions
 
 
 def read(root):
+    root = research(root)
     mapping, rules = {}, {}
     with (root / "sources.tsv").open(encoding="utf-8") as stream:
         rows = csv.reader(stream, delimiter="\t")
@@ -12,9 +30,16 @@ def read(root):
             raise ValueError("bad sources header")
         for repo, path, rule, trigger in rows:
             key = repo, path
-            if key in mapping or not all(key) or not trigger:
+            names = rule.split(",")
+            if (key in mapping or not all(key) or not trigger.strip()
+                    or len(set(names)) != len(names)
+                    or not all(re.fullmatch(r"[a-z][a-z0-9-]*", name) for name in names)
+                    or ":" in path or "\\" in path or path.startswith(("/", "~"))
+                    or ".." in PurePosixPath(path).parts):
                 raise ValueError(f"bad or duplicate entry: {key}")
-            mapping[key] = rule, trigger
+            mapping[key] = tuple(sorted(names)), trigger
+    if not mapping or {repo for repo, _ in mapping} != set(provenance(root)):
+        raise ValueError("missing or unknown source version")
     for line in (root / "preservation.md").read_text(encoding="utf-8").splitlines():
         if not line.startswith("|") or line.startswith(("| 行为 ", "|---")):
             continue
@@ -30,23 +55,32 @@ def read(root):
 def compare(reference, candidate):
     source, previous = read(reference)
     mapping, rules = read(candidate)
+    if provenance(reference) != provenance(candidate):
+        yield "review changed source attribution or version"
     for key, old in source.items():
         if key not in mapping:
             yield f"missing source {key}"
         elif mapping[key] != old:
             yield f"review changed assignment {key}: {old} -> {mapping[key]}"
-    for key, (rule, _) in mapping.items():
-        if rule not in rules:
-            yield f"unmapped {key}: {rule}"
+    covered = set()
+    for key, (names, _) in mapping.items():
+        if key not in source:
+            yield f"review new source {key}"
+        for rule in names:
+            covered.add(rule)
+            if rule not in rules:
+                yield f"unmapped {key}: {rule}"
     for rule in previous:
         if rule not in rules:
             yield f"missing rule {rule}"
         elif previous[rule] != rules[rule]:
             yield f"review changed rule {rule}"
     for rule, details in rules.items():
+        if rule not in previous:
+            yield f"review new rule {rule}"
         if details[4] not in {"保留", "适配", "不适用"}:
             yield f"unresolved {rule}"
-        if not any(tag == rule for tag, _ in mapping.values()):
+        if rule not in covered:
             yield f"missing evidence {rule}"
 
 
