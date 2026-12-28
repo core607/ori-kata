@@ -142,3 +142,14 @@ def review_action(revision, report, *, required, independent_available):
     if independent_available is True:
         return "request-independent-review"
     return "advisory-gap"
+
+
+def simplification(obligations, *, lower_cost, authorized):
+    """Facts describe obligations that would be lost, not just text matches."""
+    checks = {"callers", "dynamic", "contract", "data", "recovery", "cleanup"}
+    if any(value is True for value in obligations.values()) or lower_cost is False:
+        return "preserve"
+    if (not checks.issubset(obligations) or lower_cost is not True
+            or any(value is not False for value in obligations.values())):
+        return "investigate"
+    return "change-and-verify" if authorized is True else "report-only"

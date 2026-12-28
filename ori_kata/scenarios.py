@@ -202,3 +202,20 @@ def examples(project, profile, scratch):
         yield ("S14", [current, report, required, available], expected,
                rules.review_action(current, report, required=required,
                                    independent_available=available))
+
+    cleared = dict(callers=False, dynamic=False, contract=False, data=False,
+                   recovery=False, cleanup=False)
+    for obligations, lower_cost, authorized, expected in (
+        (cleared, True, False, "report-only"),
+        (cleared, True, True, "change-and-verify"),
+        (cleared, False, True, "preserve"),
+        ({"callers": False}, True, True, "investigate"),
+        ({**cleared, "callers": True}, True, True, "preserve"),
+        ({**cleared, "dynamic": True}, True, True, "preserve"),
+        ({**cleared, "contract": True}, True, True, "preserve"),
+        ({**cleared, "data": True}, True, True, "preserve"),
+        ({**cleared, "recovery": True}, True, True, "preserve"),
+        ({**cleared, "cleanup": True}, True, True, "preserve"),
+    ):
+        yield ("S15", [obligations, lower_cost, authorized], expected,
+               rules.simplification(obligations, lower_cost=lower_cost, authorized=authorized))

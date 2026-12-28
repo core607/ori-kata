@@ -17,5 +17,6 @@ Start with the [project scope](README.md). Read the [baseline](docs/baseline.md)
 - For a diff or a reported defect follow [code-review](.agents/skills/code-review/SKILL.md). The replay workflow tests policy behavior; it is not a semantic review. No additional reviewer is required here.
 - Before committing, pushing or sharing material use [publication-safety](.agents/skills/publication-safety/SKILL.md) and the [preflight guide](docs/publication.md).
 - Before delivery use [verify-change](.agents/skills/verify-change/SKILL.md) for affected behavior and [delivery-check](.agents/skills/delivery-check/SKILL.md) for the transition itself.
+- For cleanup or an optimization review use [find-simplifications](.agents/skills/find-simplifications/SKILL.md) on the affected area. An opportunity to simplify is not permission to edit.
 - Use [decision-care](.agents/skills/decision-care/SKILL.md) for a lasting trade-off, an existing note affected by a change, or an explicit audit.
 - Local project checks run from the root: `python3 -m unittest discover -s tests -v`, `python3 -m ori_kata.audit docs docs`. See the [integration guide](docs/adoption.md) for portable versus project-specific responsibilities.
