@@ -1,0 +1,27 @@
+name: Workflow replay
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Inspect the source ledger
+        run: python3 -m ori_kata.audit docs docs
+      - name: Replay both fixtures twice
+        run: |
+          python3 -m ori_kata --report "$RUNNER_TEMP/reference.json"
+          python3 -m ori_kata --baseline "$RUNNER_TEMP/reference.json"
+      - name: Check negative cases and mutations
+        run: python3 -m unittest discover -s tests -v
