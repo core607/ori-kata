@@ -132,7 +132,8 @@ def examples(project, profile, scratch):
             else:
                 expected = ["manual", "original"]
         yield ("S10", [relation, event, protected], expected,
-               issue(profile, scratch / "issue.txt", relation, event, protected))
+               issue(profile, scratch / "issue.txt", relation, event, protected,
+                     required=["fix"], merged=["fix"], children_done=True, accepted=True))
 
     for breaking, historic, steps in (
         (True, True, ["upgrade-guide", "migration", "recovery-limits", "verify-preserved-data"]),
@@ -152,3 +153,33 @@ def examples(project, profile, scratch):
             expected["proof"] = "screenshot-allowed"
         yield ("S12", {"simulated_observation": interaction}, expected,
                rules.ui_evidence(profile, observed=interaction))
+
+    mode = profile["task_mode"]
+    for request, lookup, can_file, tracked, light in (
+        ("discuss", None, True, "inspect", "inspect"),
+        ("review", None, True, "inspect", "inspect"),
+        ("file", "open", True, "reference", "reference"),
+        ("file", "absent", True, "create-and-verify", "create-and-verify"),
+        ("develop", None, True, "search", "work"),
+        ("develop", "open", False, "work-linked", "work"),
+        ("develop", "absent", False, "hold", "work"),
+        ("develop", "absent", True, "create-and-verify", "work"),
+        ("develop", "unavailable", True, "hold", "work"),
+    ):
+        expected = tracked if mode == "issue" else light
+        yield ("S13", [mode, request, lookup, can_file], expected,
+               rules.task_action(mode, request, lookup=lookup, can_file=can_file))
+
+    tracker = profile["tracker"]
+    done = tracker["states"]["merged"]
+    final = [done, done] if tracker["write"] else ["manual", "original"]
+    for merged, children_done, accepted, expected in (
+        (["ui"], True, True, ["keep", "original"]),
+        (["ui", "store"], False, True, ["keep", "original"]),
+        (["ui", "store"], True, None, ["keep", "original"]),
+        (["ui", "store"], True, True, final),
+    ):
+        facts = dict(required=["ui", "store"], merged=merged,
+                     children_done=children_done, accepted=accepted)
+        yield ("S13", facts, expected,
+               issue(profile, scratch / "issue.txt", "resolves", "merged", False, **facts))

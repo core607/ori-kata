@@ -35,7 +35,7 @@ class ReplayTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             profile = self.control["projects"]["single"]["profile"]
-            for update in ({"browser": "yes"}, {"required": []}, {"tracker": {"write": "no"}}):
+            for update in ({"browser": "yes"}, {"task_mode": "guess"}, {"required": []}, {"tracker": {"write": "no"}}):
                 with self.subTest(update=update), self.assertRaises(ValueError):
                     (root / "project.json").write_text(json.dumps({**profile, **update}), encoding="utf-8")
                     load_profile(root)
@@ -61,6 +61,7 @@ class ReplayTest(unittest.TestCase):
     def test_policy_faults(self):
         # Each mutation has to be visible in both projects, not just the process status.
         for name, output, scenario in [
+            ("task_action", "work", "S13"),
             ("scope", "repair", "S01"),
             ("handoff", "eligible-for-cleanup", "S05"),
             ("checks", {}, "S06"),
@@ -73,6 +74,16 @@ class ReplayTest(unittest.TestCase):
                 failures = list(violations(run(), self.control))
                 for project in self.control["projects"]:
                     self.assertTrue(any(project in e and scenario in e for e in failures))
+
+    def test_task_facts_do_not_default_to_authorization(self):
+        for lookup in ("ambiguous", "closed", "unavailable"):
+            for request in ("file", "develop"):
+                self.assertEqual(rules.task_action("issue", request, lookup=lookup, can_file=True), "hold")
+        self.assertEqual(rules.task_action(None, "develop"), "hold")
+        tracker = self.control["projects"]["single"]["profile"]["tracker"]
+        self.assertEqual(rules.transition(tracker, "resolves", "merged"), "keep")
+        self.assertEqual(rules.transition(tracker, "resolves", "merged",
+                                          children_done=True, accepted=True), "keep")
 
     def test_tip_only_fault(self):
         with patch.object(Sandbox, "exposure", return_value={"history": 0, "tip": False, "image_title": False}):
