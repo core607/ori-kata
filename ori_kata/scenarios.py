@@ -1,0 +1,132 @@
+"""Observations are derived by calling the candidate. Expectations stay separate."""
+from . import rules
+from .fixtures import Sandbox, Store, issue, migration, publish
+
+
+def examples(project, profile, scratch):
+    repo = Sandbox(scratch)
+    for action, expanded, approved, expected in (
+        ("review", False, False, ["inspect", False, True]),
+        ("repair", True, False, ["hold", False, True]),
+        ("repair", False, False, ["repair", True, True]),
+    ):
+        yield ("S02" if expanded else "S01", [action, expanded, approved], expected,
+               repo.request(action, expanded, approved))
+
+    independent = [rules.scope("repair", outside=True), rules.scope("repair")]
+    yield "S02", "independent", ["hold", "repair"], independent
+    yield "S02", "approved", "repair", rules.scope("repair", outside=True, owner_approved=True)
+
+    for change, expected in (
+        ("cosmetic", "no-note"), ("path", "refresh-facts"),
+        ("partial-replacement", "cross-link-scopes"), ("reversal", "supersede-with-rationale"),
+        ("approved", "pending"), ("partial-delivery", "split-shipped-and-pending"),
+        ("rejected", "retain-reason-if-useful"), ("new", "review-rationale"),
+    ):
+        yield "S03", change, expected, rules.decision(change)
+
+    for path, expected in ((profile["check_entry"], "declared"), ("retired/budget", "missing"),
+                           ("../outside", "outside")):
+        yield "S04", path, expected, rules.entry(project, path)
+
+    revision = ["base-2", "head-2"]
+    for approval, phase, children, expected in (
+        (["base-1", "head-2"], "queued", 1, "recheck"),
+        (["base-2", "head-1"], "merged", 0, "recheck"),
+        (revision, "open", 0, "verify-checks"),
+        (revision, "queued", 0, "wait"),
+        (revision, "merged", 1, "keep-branch"),
+        (revision, "merged", 0, "eligible-for-cleanup"),
+    ):
+        yield ("S05", [revision, approval, phase, children], expected,
+               rules.handoff(revision, approval, dependents=children, phase=phase))
+
+    jobs = profile["required"]
+    for target in jobs:
+        for state in ("failure", "skipped", "cancelled", "missing", "stale", "success"):
+            results = {name: {"revision": revision, "state": "success"} for name in jobs}
+            if state == "missing":
+                results.pop(target)
+            elif state == "stale":
+                results[target]["revision"] = ["base-1", "head-2"]
+            else:
+                results[target]["state"] = state
+            expected = {} if state == "success" else {target: state}
+            yield "S06", [target, state, results], expected, rules.checks(jobs, results, revision)
+
+    for enabled, trusted, authorized, expected in (
+        (profile["advisory"], True, True, 0), (True, False, True, 0),
+        (True, True, False, 0), (True, True, True, 1),
+    ):
+        simulated_calls = []
+        if rules.advisory(enabled=enabled, trusted=trusted, authorized=authorized):
+            simulated_calls.append("synthetic-report")
+        yield "S06", ["advisory", enabled, trusted, authorized], expected, len(simulated_calls)
+
+    store = Store(scratch / "ledger.json")
+    try:
+        store.submit("first", drop_reply=True)
+    except TimeoutError:
+        pass
+    yield "S07", "lost", ["first"], store.read()["writes"]
+    yield "S07", "same", "reconciled", store.submit("first")
+    yield "S07", "changed", "conflict", store.submit("different")
+    pending = store.read()
+    store.write({**pending, "grant": 2})
+    yield "S07", "revoked", "denied", store.submit("first")
+    yield "S07", "fresh-reader", ["first"], store.read()["writes"]
+
+    for state, safe, action, retained in (
+        ("withheld", True, "rollback", 0),
+        ("admitted", True, "verify-live", 1),
+        ("unknown", True, "isolate-and-reconcile", 1),
+        ("withheld", False, "isolate-and-reconcile", 1),
+    ):
+        yield "S08", [state, safe], [action, retained], publish(state, safe)
+
+    marker = "synthetic-fixture-42"
+    base = repo.git("rev-parse", "HEAD")
+    repo.commit(marker, "draft")
+    repo.commit("safe", "revision")
+    for label, start, title, hits, found in (
+        ("history", base, "normal", 1, False),
+        ("image-title", "HEAD~1", marker, 0, True),
+        ("clean", "HEAD~1", "normal", 0, False),
+    ):
+        yield ("S09", [label, "two synthetic commits", title],
+               {"history": hits, "image_title": found, "tip": False},
+               repo.exposure(start, marker, title))
+
+    for relation, event, protected in (
+        ("refs", "merged", False), ("resolves", "review", False),
+        ("resolves", "changes", False), ("resolves", "merged", True),
+        ("resolves", "queued", False), ("resolves", "merged", False),
+    ):
+        expected = ["keep", "original"]
+        if relation == "resolves" and not protected and event != "queued":
+            if profile["tracker"]["write"]:
+                state = profile["tracker"]["states"][event]
+                expected = [state, state]
+            else:
+                expected = ["manual", "original"]
+        yield ("S10", [relation, event, protected], expected,
+               issue(profile, scratch / "issue.txt", relation, event, protected))
+
+    for breaking, historic, steps in (
+        (True, True, ["upgrade-guide", "migration", "recovery-limits", "verify-preserved-data"]),
+        (False, True, ["verify-preserved-data"]), (False, False, []),
+    ):
+        actions = rules.compatibility(released_break=breaking, historic_data=historic)
+        yield "S11", [breaking, historic], steps, actions
+        if historic:
+            yield ("S11", ["legacy-reader", breaking], {"read": "sample", "unchanged": True},
+                   migration(scratch / "data.json", actions))
+
+    for interaction in (False, True):
+        expected = {"proof": "text", "interaction": "unverified"}
+        if interaction and profile["browser"]:
+            expected["interaction"] = "observed"
+        if profile["browser"] and profile["screenshots"]:
+            expected["proof"] = "screenshot-allowed"
+        yield ("S12", {"simulated_observation": interaction}, expected,
+               rules.ui_evidence(profile, observed=interaction))

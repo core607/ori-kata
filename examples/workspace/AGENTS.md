@@ -1,0 +1,5 @@
+# Workspace fixture
+
+Start with [scope](../../.agents/skills/review-scope/SKILL.md). For a repair use the same [verification](../../.agents/skills/verify-change/SKILL.md) and [delivery](../../.agents/skills/delivery-check/SKILL.md) procedures as other projects.
+
+[Project inputs](project.json) point to [module-owned checks](modules/service/checks/VERIFY.md). Verify both unit and integration results. The tracker is read-only; provide a proposed transition, never simulate a successful external write. No browser is available. A build does not verify a click.

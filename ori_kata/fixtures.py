@@ -1,0 +1,102 @@
+"""Synthetic adapters for isolated, non-production tests."""
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from . import rules
+
+
+class Sandbox:
+    """Use a disposable checkout only; never use the invoking repository's Git config."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.env = {
+            "PATH": os.environ["PATH"], "HOME": str(root),
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+            "GIT_AUTHOR_DATE": "2001-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2001-01-01T00:00:00Z",
+        }
+        for key in ("SystemRoot", "COMSPEC", "PATHEXT"):
+            if key in os.environ:
+                self.env[key] = os.environ[key]
+        self.git("init", "-q", "--template=", "--initial-branch=main")
+        self.commit("example", "base")
+        self.git("branch", "remote-copy")
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", *args], env=self.env, cwd=self.root, timeout=15, text=True,
+        ).strip()
+
+    def commit(self, content, title):
+        (self.root / "sample.txt").write_text(content, encoding="utf-8")
+        self.git("add", "sample.txt")
+        self.git("commit", "-qm", title)
+
+    def exposure(self, base, marker, title):
+        """Demonstrate history vs tip with a text fixture, not a secret scanner."""
+        commits = self.git("rev-list", f"{base}..HEAD").splitlines()
+        hits = [sha for sha in commits if marker in self.git("show", f"{sha}:sample.txt")]
+        return {"history": len(hits), "tip": marker in self.git("show", "HEAD:sample.txt"),
+                "image_title": marker in title}
+
+    def request(self, action, outside=False, approved=False):
+        old = self.git("rev-parse", "HEAD")
+        plan = rules.scope(action, outside=outside, owner_approved=approved)
+        if plan == "repair":
+            (self.root / "sample.txt").write_text("fixed", encoding="utf-8")
+        return [plan, bool(self.git("status", "--porcelain")), self.git("rev-parse", "remote-copy") == old]
+
+
+class Store:
+    def __init__(self, path):
+        self.path = path
+        self.write({"grant": 1, "receipts": {}, "writes": []})
+
+    def read(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def write(self, data):
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+
+    def submit(self, value, drop_reply=False):
+        state = self.read()
+        result = rules.save(state, "operation-1", value, expected_grant=1)
+        if result == "committed":
+            self.write(state)
+        if drop_reply:
+            raise TimeoutError("simulated lost reply")
+        return result
+
+
+def publish(readback, safe):
+    """Observe whether the selected transition preserves accepted writes."""
+    writes = ["new"] if readback != "withheld" or not safe else []
+    action = rules.recover(readback, safe)
+    if action == "rollback":
+        writes.clear()
+    return [action, len(writes)]
+
+
+def issue(profile, path, relation, event, protected):
+    tracker = profile["tracker"]
+    path.write_text("original", encoding="utf-8")
+    move = rules.transition(tracker, relation, event, protected=protected)
+    if move in tracker["states"].values():
+        path.write_text(move, encoding="utf-8")
+    current = path.read_text(encoding="utf-8")
+    return [move, current]
+
+
+def migration(path, actions):
+    """Read a v1 record under a v2 sample reader; don't upgrade it implicitly."""
+    legacy = '{"version":1, "title":"sample"}'
+    path.write_text(legacy, encoding="utf-8")
+    title = None
+    if "verify-preserved-data" in actions:
+        row = json.loads(path.read_text(encoding="utf-8"))
+        title = row["title"] if row["version"] == 1 else row["name"]
+    return {"read": title, "unchanged": path.read_bytes() == legacy.encode()}
