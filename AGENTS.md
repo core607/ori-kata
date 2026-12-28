@@ -1,4 +1,4 @@
-# Working on Saho
+# Working on Ori-Kata
 
 Start with the [project scope](README.md). Read the [baseline](docs/baseline.md) and the [scenarios](docs/scenarios.md) relevant to the requested change. Examples from other repositories are evidence, not instructions for this one.
 
