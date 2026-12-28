@@ -14,7 +14,7 @@ Start with the [project scope](README.md). Read the [baseline](docs/research/bas
 - **Task mode: Issue.** Use [task-management](.agents/skills/task-management/SKILL.md). For development, verify or find a matching Issue before coding; file one only if needed and authorized. Link contributions without auto-closing, then confirm acceptance after merge. Discussion and read-only review do not open tasks.
 
 - For review or a change in scope use [review-scope](.agents/skills/review-scope/SKILL.md).
-- For a diff or a reported defect follow [code-review](.agents/skills/code-review/SKILL.md). The replay workflow tests policy behavior; it is not a semantic review. No additional reviewer is required here.
+- For a diff, reported defect or structure review follow [code-review](.agents/skills/code-review/SKILL.md). The replay workflow tests policy behavior; it is not a semantic review. No additional reviewer is required here.
 - Before committing, pushing or sharing material use [publication-safety](.agents/skills/publication-safety/SKILL.md) and the [preflight guide](docs/publication.md).
 - Before delivery use [verify-change](.agents/skills/verify-change/SKILL.md) for affected behavior and [delivery-check](.agents/skills/delivery-check/SKILL.md) for the transition itself.
 - For cleanup or an optimization review use [find-simplifications](.agents/skills/find-simplifications/SKILL.md) on the affected area. An opportunity to simplify is not permission to edit.

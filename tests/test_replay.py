@@ -62,6 +62,7 @@ class ReplayTest(unittest.TestCase):
         # Each mutation has to be visible in both projects, not just the process status.
         for name, output, scenario in [
             ("simplification", "change-and-verify", "S15"),
+            ("boundary_findings", [], "S14"),
             ("review_action", "reuse-and-verify", "S14"),
             ("task_action", "work", "S13"),
             ("scope", "repair", "S01"),
@@ -189,6 +190,15 @@ class ReplayTest(unittest.TestCase):
                                                  independent_available=True), "verify-findings")
         self.assertEqual(rules.review_action(["head"], report, required=False,
                                              independent_available=True), "inspect-diff")
+
+    def test_moved_command_must_run_outside_the_checkout(self):
+        from ori_kata import scenarios
+        # A checkout-only check masks both missing launch paths and missing resources.
+        with patch.object(scenarios, "label_command", return_value=["printed", "printed"]):
+            candidate = run()
+        for project in candidate["projects"].values():
+            failures = [row["expected"][1] for row in project["cases"] if not row["match"]]
+            self.assertCountEqual(failures, ["missing-entry", "missing-template"])
 
     def test_project_specific_obligations_are_not_ignored(self):
         checks = dict(callers=False, dynamic=False, contract=False, data=False,

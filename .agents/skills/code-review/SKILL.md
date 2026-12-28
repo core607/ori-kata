@@ -1,11 +1,21 @@
 ---
 name: code-review
-description: Review the actual change against the request, reuse current review evidence and distinguish advice from required gates.
+description: Review changed behavior and module boundaries, reuse current review evidence and distinguish advice from required gates.
 ---
 
 # Review the behavior that changed
 
 Read the original request, constraints and actual base-to-head diff, including pending edits within scope. Follow changed behavior into consumers and tests. Check a failure or compatibility path as well as the happy path. Verify that the proposed change addresses the request and does not expand authority. Do not rely on a summary or on the author's test list alone.
+
+## Trace the boundary, not the directory count
+
+When a change introduces a responsibility, crosses a module boundary, moves files or calls for a structure review:
+
+1. Trace one affected operation from its entry point to the code that owns the decision, its callers and its tests. In a crowded directory, look for unrelated features changing together, competing owners of a rule or consumers reaching into another feature’s internals. A cohesive flat unit is fine. Neither a file count nor an empty layer is a design goal.
+2. Check dependency direction, cycles and the supported interface. Compare visibility before and after the move. Making every helper public to fix imports can hide the original coupling. Show the offending caller and effect; suggest the smallest seam that would remove the dependency. Mark uncertain ownership as a question, not a defect.
+3. For a move, trace old paths through imports, test discovery, loaders, build inputs and exclusions, packaging, deployment and instructions. Verify the old behavior through the delivered entry point, including a failure case. If a unit promises independent use, build and exercise it without sibling checkouts or leftover outputs. For a shared workspace, use its declared dependencies instead.
+
+Report observed breakage separately from design advice or a missing check. Do not reorganize unrelated code or introduce a new approval gate.
 
 ## Choose evidence once
 

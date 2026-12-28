@@ -23,7 +23,7 @@ LIMITS = {
     "S11": "Plan and one synthetic legacy reader only, not product migration.",
     "S12": "Evidence policy only; no browser or screenshot was used.",
     "S13": "Synthetic requests, search results and acceptance facts; no real tracker writes.",
-    "S14": "Synthetic CI reports and reviewer availability; no reviewer invocation or real approval.",
+    "S14": "Synthetic review and ownership facts, isolated sample command; no project analysis or approval.",
     "S15": "Synthetic consumer and cost facts only; no automatic code analysis or deletion.",
 }
 
