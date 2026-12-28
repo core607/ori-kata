@@ -12,11 +12,17 @@ NAME = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 # Fail on unfamiliar link syntax rather than silently ignoring a destination.
 LINK = re.compile(r"""\]\(\s*(?:<([^<>\n]+)>|([^\s()]*(?:\([^()\s]*\)[^\s()]*)*))(?:\s+["'][^"'\n]*["'])?\s*\)""")
 DEFINITION = re.compile(r"^ {0,3}\[([^\]\n]+)\]:\s*(?:<([^>\n]+)>|(\S+))", re.M)
+# A path may follow punctuation directly, without an ASCII space.
+PATH_START = r"""(?:^|[\s`'"(<=>:;,!?|\[：，。；、？！“‘（《【「『])"""
 FOREIGN = re.compile(
     r"(?:[a-z][a-z0-9+.\-]*://|\b(?:file|mailto):|\\\\|\bwww\."
-    r"|(?:^|[\s`'\"(<=>])(?:~[\w.-]*[/\\]|[/\\](?=\S)|[a-z]:[/\\]|\$\{?HOME\b|%USERPROFILE%))",
+    rf"|{PATH_START}"
+    r"(?:~[\w.-]*[/\\]|[/\\](?=\S)|[a-z]:[/\\]|\$\{?HOME\b|%USERPROFILE%))",
     re.I | re.M,
 )
+BARE_PATH = re.compile(PATH_START + r"(?:\.{1,2}[/\\]|[\w.%-]+[/\\][\w./%\\-]+\.[a-zA-Z0-9]+)", re.M)
+FILENAME = r"[\w.-]+\.(?:md|py|json|tsv|ya?ml)"
+BARE_FILE = re.compile(PATH_START + FILENAME + r"(?![a-z0-9_])", re.I | re.M)
 
 
 def local(root, page, destination):
@@ -24,13 +30,9 @@ def local(root, page, destination):
     raw, _, anchor = unescape(destination).partition("#")
     if not raw and not anchor:
         raise ValueError("empty reference")
-    for _ in range(5):
-        decoded = unquote(raw, errors="strict")
-        if decoded == raw:
-            break
-        raw = decoded
-    else:
-        raise ValueError("excessive encoding")
+    raw = unquote(raw, errors="strict")
+    if unquote(raw) != raw:
+        raise ValueError("ambiguous nested encoding")
     if (raw.startswith(("/", "~", "$", "%")) or raw != raw.strip()
             or re.search(r"[:\\?#\x00-\x1f]", raw)):
         raise ValueError("not a repository path")
@@ -67,6 +69,17 @@ def headings(page):
     return anchors
 
 
+def check_prose(text):
+    # Remove links with their labels before looking for bare references.
+    prose = DEFINITION.sub("", re.sub(r"\[[^\]\n]*" + LINK.pattern, " ", text))
+    prose = re.sub(r"\[[^\]\n]+\]\[[^\]\n]*\]", " ", prose)
+    prose = re.sub(r"(?<!`)`[^`\n]+`(?!`)", " ", unescape(prose))
+    # A command in a fenced example can name an output file that does not exist yet.
+    narrative = re.sub(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", "", prose, flags=re.M | re.S)
+    if BARE_PATH.search(prose) or BARE_FILE.search(narrative):
+        raise ValueError("use a Markdown link for file paths")
+
+
 def destinations(text):
     if FOREIGN.search(unescape(text)):
         raise ValueError("remote or machine-local reference")
@@ -83,13 +96,10 @@ def destinations(text):
     for label, alias in re.findall(r"\[([^\]\n]+)\]\[([^\]\n]*)\]", text):
         if (alias or label).casefold() not in labels:
             raise ValueError("missing reference definition")
-    # A bare path in prose cannot be silently treated as a working link.
-    prose = re.sub(r"`[^`\n]*`", "", DEFINITION.sub("", LINK.sub("", text)))
-    if re.search(r"(?:^|[\s(<])(?:\.{1,2}/|[\w.%-]+/)+[\w./%-]+\.[a-zA-Z0-9]+\b", prose, re.M):
-        raise ValueError("use a Markdown link for file paths")
+    check_prose(text)
     # Paths in inline code are still references, unlike commands with arguments.
     for item in re.findall(r"`([^`\n]+)`", text):
-        if re.fullmatch(r"(?:[\w.%-]+/)+[\w.%-]*|[\w.-]+\.(?:md|py|json|tsv|ya?ml)", item):
+        if re.fullmatch(r"(?:[\w.%-]+/)+[\w.%-]*|" + FILENAME, item, re.I):
             yield item
 
 

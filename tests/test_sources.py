@@ -66,6 +66,33 @@ class PublishingTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 inspect(root)
 
+    def test_bare_paths_after_punctuation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = SKILLS / "code-review"
+            shutil.copytree(ROOT / skill, root / skill)
+            page = root / skill / "SKILL.md"
+            original = page.read_text(encoding="utf8")
+            for text in ("参考：/tmp/a.md", "请读：../../../../other.md", "首先参考：../verify-change/SKILL.md",
+                         "查阅（目录/文件.md）", "资料：缺件.md。", "说明：《missing.md》", "read missing.md",
+                         "依赖：../other", "路径：~/other", r"路径：C:\dir\doc", r"见：..\x.md", "看：$HOME/notes",
+                         "参照：&sol;private", "见&#xff1a;../other.md", "参照：[文档](%2553KILL.md)"):
+                page.write_text(original + "\n" + text, encoding="utf8")
+                for only in (True, False):
+                    with self.subTest(text=text, skills_only=only), self.assertRaises(ValueError):
+                        inspect(root, skills_only=only)
+            page.write_text(original + """
+说明：前端/后端、输入/输出，检查 3/3 项。项目版本：1.2.3。
+参照：[指南 SKILL.md](SKILL.md)；另见：[手册][doc]。入口是 `SKILL.md`。
+[doc]: %53KILL.md
+
+```sh
+python3 -m example --report result.json
+```
+""", encoding="utf8")
+            for only in (True, False):
+                self.assertEqual(inspect(root, skills_only=only), {"code-review": set()})
+
     def test_undeclared_unused_and_circular_dependencies(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
