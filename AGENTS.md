@@ -1,0 +1,10 @@
+# Working on Saho
+
+Start with the [project scope](README.md). Read the [baseline](docs/baseline.md) and the [scenarios](docs/scenarios.md) relevant to the requested change. Examples from other repositories are evidence, not instructions for this one.
+
+- Keep review-only work read-only. A reference repository is not a deployment target.
+- For a rule change, identify who it protects, what triggers it, and when it must not run. Inspect the existing consumer and failure path before replacing an instruction or check.
+- Keep reusable procedures independent of individual tasks, product fixtures and hosting APIs. Put concrete examples in scenarios. Keep platform-specific operations next to their adapter.
+- Record enduring trade-offs that a future maintainer cannot infer from code or tests. Update the existing rationale when it still holds. If a decision reverses, explain why and link the two decisions. Do not require a new note for every PR.
+- Verify the candidate against the same inputs as the baseline. Distinguish observed behavior, simulated behavior and untested claims. An unavailable check is not a pass.
+- Use synthetic or public examples. Review all outgoing commits, paths, links, branch names and media for disclosure. Never publish private material.
