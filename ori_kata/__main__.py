@@ -18,7 +18,7 @@ LIMITS = {
     "S06": "Synthetic job records and advisory counter; no live CI or billing.",
     "S07": "Serial single-principal fixture, not database crash or concurrency safety.",
     "S08": "Simulated traffic state and rollback, no real restore.",
-    "S09": "Only a synthetic tracked file and title string; no image recognition.",
+    "S09": "Synthetic history, title and destination evidence; no live API, upload or OCR.",
     "S10": "File-backed tracker double, no account or service integration.",
     "S11": "Plan and one synthetic legacy reader only, not product migration.",
     "S12": "Evidence policy only; no browser or screenshot was used.",

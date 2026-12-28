@@ -5,7 +5,7 @@
 ## 两条最短路径
 
 - **“看一下”**：进入 [review-scope](../.agents/skills/review-scope/SKILL.md)；读实际基线、差异和证据，指出后果。没有修复授权就到此为止。无需进入提交流程。
-- **“改好它”**：确认范围 → 复现与修复 → [verify-change](../.agents/skills/verify-change/SKILL.md) → 对授权的交付步骤执行 [delivery-check](../.agents/skills/delivery-check/SKILL.md)。若另有扩大权限的提案，只暂停这个提案。长期取舍或已有记录被影响时再走 [决策分支](decisions.md)。
+- **“改好它”**：确认范围 → 复现与修复 → [verify-change](../.agents/skills/verify-change/SKILL.md) → 提交或对外共享前先走[发布安全](publication.md)，对授权的交付步骤执行 [delivery-check](../.agents/skills/delivery-check/SKILL.md)。若另有扩大权限的提案，只暂停这个提案。长期取舍或已有记录被影响时再走 [决策分支](decisions.md)。
 
 ## 项目承担什么
 

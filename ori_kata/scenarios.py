@@ -1,5 +1,6 @@
 """Observations are derived by calling the candidate. Expectations stay separate."""
 from . import rules
+from .publication import Block, check_target
 from .fixtures import Sandbox, Store, issue, migration, publish
 
 
@@ -96,6 +97,27 @@ def examples(project, profile, scratch):
         yield ("S09", [label, "two synthetic commits", title],
                {"history": hits, "image_title": found, "tip": False},
                repo.exposure(start, marker, title))
+
+    # Synthetic provider responses; never open a connection in the offline replay.
+    pin = dict(repository="example/fixture", id=37, visibility="private", branches=["lab"])
+    facts = {"id": 37, "owner": {"login": "example"}, "full_name": pin["repository"],
+             "visibility": "private", "private": True}
+    endpoint = "https://github.com/example/fixture.git"
+    for name, urls, branch, response, wanted in (
+        ("matching", [endpoint], "lab", facts, "matched"),
+        ("reused-address", [endpoint], "lab", {**facts, "id": 38}, "target-id"),
+        ("audience", [endpoint], "lab", {**facts, "private": False, "visibility": "public"}, "target-visibility"),
+        ("wrong-owner", [endpoint], "lab", {**facts, "owner": {"login": "other"}}, "target-owner-or-name"),
+        ("multiple-push", [endpoint, endpoint], "lab", facts, "push-destination"),
+        ("different-ref", [endpoint], "main", facts, "target-branch"),
+        ("missing-evidence", [endpoint], "lab", {}, "target-unverified"),
+    ):
+        try:
+            check_target(pin, urls, branch, lambda *_: response)
+            observed = "matched"
+        except Block as error:
+            observed = str(error)
+        yield "S09", [name, pin, urls, branch, response], wanted, observed
 
     for relation, event, protected in (
         ("refs", "merged", False), ("resolves", "review", False),
