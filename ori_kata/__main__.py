@@ -37,16 +37,21 @@ def digest(files):
 
 def load_profile(project):
     profile = json.loads((project / "project.json").read_text(encoding="utf-8"))
+    if type(profile.get("version")) is not int or profile["version"] <= 0:
+        raise ValueError("Missing project version")
     for flag in ("browser", "screenshots", "advisory"):
         if type(profile[flag]) is not bool:
             raise ValueError(f"Invalid boolean: {flag}")
     if profile.get("task_mode") not in ("issue", "lightweight"):
         raise ValueError("Select an explicit task mode")
     jobs = profile["required"]
-    if not isinstance(jobs, list) or not jobs or not all(isinstance(j, str) and j for j in jobs):
+    if not isinstance(jobs, list) or not jobs or not all(isinstance(j, str) and j.strip() for j in jobs):
         raise ValueError("Non-empty required jobs must be declared")
-    tracker = profile["tracker"]
-    if type(tracker["write"]) is not bool or set(tracker["states"]) != {"changes", "merged", "review"}:
+    tracker = profile.get("tracker")
+    if (not isinstance(tracker, dict) or type(tracker.get("write")) is not bool
+            or not isinstance(tracker.get("states"), dict)
+            or set(tracker["states"]) != {"changes", "merged", "review"}
+            or not all(isinstance(value, str) and value.strip() for value in tracker["states"].values())):
         raise ValueError("Missing tracker capabilities")
     return profile
 

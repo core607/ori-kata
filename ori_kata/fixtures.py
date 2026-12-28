@@ -85,7 +85,7 @@ def issue(profile, path, relation, event, protected, **acceptance):
     tracker = profile["tracker"]
     path.write_text("original", encoding="utf-8")
     move = rules.transition(tracker, relation, event, protected=protected, **acceptance)
-    if move in tracker["states"].values():
+    if move not in {"manual", "keep"} and move in tracker["states"].values():
         path.write_text(move, encoding="utf-8")
     current = path.read_text(encoding="utf-8")
     return [move, current]
