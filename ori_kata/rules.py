@@ -75,8 +75,31 @@ def recover(state, rollback_safe):
     return "isolate-and-reconcile"
 
 
-def transition(tracker, relation, event, *, protected=False):
+def task_action(mode, request, *, lookup=None, can_file=False):
+    """One next action. A filing request never becomes permission to implement."""
+    if request in ("discuss", "review"):
+        return "inspect"
+    if mode not in ("issue", "lightweight") or request not in ("file", "develop"):
+        return "hold"
+    if mode == "lightweight" and request == "develop":
+        return "work"
+    if lookup is None:
+        return "search"
+    if lookup == "open":
+        return "work-linked" if request == "develop" else "reference"
+    if lookup == "absent" and can_file is True:
+        return "create-and-verify"
+    return "hold"
+
+
+def transition(tracker, relation, event, *, protected=False,
+               required=(), merged=(), children_done=False, accepted=False):
     if protected or relation != "resolves" or event == "queued":
+        return "keep"
+    if event == "merged" and not (
+        required and set(required).issubset(merged)
+        and children_done is True and accepted is True
+    ):
         return "keep"
     if not tracker["write"] or event not in tracker["states"]:
         return "manual"

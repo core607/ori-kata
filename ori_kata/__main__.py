@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from .scenarios import examples
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENARIOS = {f"S{i:02}" for i in range(1, 13)}
+SCENARIOS = {f"S{i:02}" for i in range(1, 14)}
 LIMITS = {
     "S01": "Local checkout and a local reference, not a hosting API.",
     "S02": "Scope is supplied by the fixture, not inferred from language.",
@@ -22,6 +22,7 @@ LIMITS = {
     "S10": "File-backed tracker double, no account or service integration.",
     "S11": "Plan and one synthetic legacy reader only, not product migration.",
     "S12": "Evidence policy only; no browser or screenshot was used.",
+    "S13": "Synthetic requests, search results and acceptance facts; no real tracker writes.",
 }
 
 
@@ -37,6 +38,8 @@ def load_profile(project):
     for flag in ("browser", "screenshots", "advisory"):
         if type(profile[flag]) is not bool:
             raise ValueError(f"Invalid boolean: {flag}")
+    if profile.get("task_mode") not in ("issue", "lightweight"):
+        raise ValueError("Select an explicit task mode")
     jobs = profile["required"]
     if not isinstance(jobs, list) or not jobs or not all(isinstance(j, str) and j for j in jobs):
         raise ValueError("Non-empty required jobs must be declared")

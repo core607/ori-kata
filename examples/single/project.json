@@ -1,5 +1,5 @@
 {
-  "name": "single", "version": 1,
+  "name": "single", "version": 2, "task_mode": "issue",
   "check_entry": "VERIFY.md", "required": ["contract"], "advisory": false,
   "tracker": {"write": true, "states": {"review": "review", "changes": "active", "merged": "done"}},
   "browser": true, "screenshots": false

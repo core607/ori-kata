@@ -11,6 +11,8 @@ Start with the [project scope](README.md). Read the [baseline](docs/baseline.md)
 
 ## Route a task
 
+- **Task mode: Issue.** Use [task-management](.agents/skills/task-management/SKILL.md). For development, verify or find a matching Issue before coding; file one only if needed and authorized. Link contributions without auto-closing, then confirm acceptance after merge. Discussion and read-only review do not open tasks.
+
 - For review or a change in scope use [review-scope](.agents/skills/review-scope/SKILL.md).
 - Before committing, pushing or sharing material use [publication-safety](.agents/skills/publication-safety/SKILL.md) and the [preflight guide](docs/publication.md).
 - Before delivery use [verify-change](.agents/skills/verify-change/SKILL.md) for affected behavior and [delivery-check](.agents/skills/delivery-check/SKILL.md) for the transition itself.
