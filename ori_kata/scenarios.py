@@ -81,16 +81,28 @@ def examples(project, profile, scratch):
         yield "S06", ["advisory", enabled, trusted, authorized], expected, len(simulated_calls)
 
     store = Store(scratch / "ledger.json")
-    try:
-        store.submit("first", drop_reply=True)
-    except TimeoutError:
-        pass
-    yield "S07", "lost", ["first"], store.read()["writes"]
-    yield "S07", "same", "reconciled", store.submit("first")
-    yield "S07", "changed", "conflict", store.submit("different")
-    pending = store.read()
-    store.write({**pending, "grant": 2})
-    yield "S07", "revoked", "denied", store.submit("first")
+    # The request describes the fault we asked for, not whether we observed it.
+    request = dict(operation="operation-1", value="first", expected_grant=1, drop_reply=True)
+    retry = dict(request, drop_reply=False)
+    for step, submission, expected in (
+        ("lost", request, None),
+        ("same", retry, "reconciled"),
+        ("changed", dict(retry, value="different"), "conflict"),
+        ("revoked", retry, "denied"),
+    ):
+        if step == "revoked":
+            store.write({**store.read(), "grant": 2})
+        inputs = dict(step=step, grant=store.read()["grant"], request=submission)
+        try:
+            reply = store.submit(**submission)
+            timed_out = False
+        except TimeoutError:
+            reply, timed_out = None, True
+        state = store.read()
+        receipt = state["receipts"].get(submission["operation"])
+        wanted = dict(timeout=step == "lost", reply=expected, receipt="first", writes=["first"])
+        observed = dict(timeout=timed_out, reply=reply, receipt=receipt, writes=state["writes"])
+        yield "S07", inputs, wanted, observed
     yield "S07", "fresh-reader", ["first"], store.read()["writes"]
 
     for state, safe, action, retained in (
