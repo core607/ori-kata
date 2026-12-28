@@ -62,9 +62,9 @@ class Store:
     def write(self, data):
         self.path.write_text(json.dumps(data), encoding="utf-8")
 
-    def submit(self, value, drop_reply=False):
+    def submit(self, *, operation, value, expected_grant, drop_reply):
         state = self.read()
-        result = rules.save(state, "operation-1", value, expected_grant=1)
+        result = rules.save(state, operation, value, expected_grant=expected_grant)
         if result == "committed":
             self.write(state)
         if drop_reply:

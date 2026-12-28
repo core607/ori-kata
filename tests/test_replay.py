@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from ori_kata import rules
 from ori_kata.__main__ import ROOT, SCENARIOS, index, load_profile, run, violations
-from ori_kata.fixtures import Sandbox
+from ori_kata.fixtures import Sandbox, Store
 
 
 class ReplayTest(unittest.TestCase):
@@ -108,6 +108,40 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(rules.transition(tracker, "resolves", "merged", **args), "keep")
         self.assertEqual(rules.review_action(rev, {}, required=False, independent_available=True),
                          "advisory-gap")
+
+    def test_lost_reply_requires_actual_timeout_without_baseline(self):
+        submit = Store.submit
+
+        def reply_normally(store, **request):
+            return submit(store, **dict(request, drop_reply=False))
+
+        with patch.object(Store, "submit", reply_normally):
+            report = run()
+        failures = list(violations(report))
+        self.assertEqual(len(failures), 2)
+        for project in report["projects"].values():
+            row, = [c for c in project["cases"] if not c["match"]]
+            self.assertEqual(row["scenario"], "S07")
+            self.assertTrue(row["inputs"]["request"]["drop_reply"])
+            self.assertEqual(row["expected"], dict(timeout=True, reply=None, receipt="first", writes=["first"]))
+            self.assertEqual(row["observed"],
+                             dict(timeout=False, reply="committed", receipt="first", writes=["first"]))
+
+    def test_store_calls_match_replay_inputs(self):
+        with patch.object(Store, "submit", autospec=True, side_effect=Store.submit) as adapter:
+            report = run()
+        rows = [row for project in report["projects"].values() for row in project["cases"]
+                if row["scenario"] == "S07" and isinstance(row["inputs"], dict)]
+        self.assertEqual([call.kwargs for call in adapter.call_args_list],
+                         [row["inputs"]["request"] for row in rows])
+        self.assertEqual(len(rows), 8)
+        for row in rows:
+            facts = row["inputs"]
+            self.assertEqual(facts["grant"], 2 if facts["step"] == "revoked" else 1)
+            self.assertEqual(set(facts["request"]), {"operation", "value", "expected_grant", "drop_reply"})
+        rows[2]["inputs"]["request"]["value"] = "other-conflict"
+        self.assertTrue(any("S07" in e and "case added or missing" in e
+                            for e in violations(report, self.control)))
 
     def test_tracker_drift_fails_without_a_baseline(self):
         # A bad map cannot specify both what happened and what should have happened.
