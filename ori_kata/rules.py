@@ -162,6 +162,19 @@ def review_action(revision, report, *, required, independent_available,
     return "advisory-gap"
 
 
+def boundary_findings(*, owners, calls, public, approved):
+    """Inspect declared symbol edges, not directory names or total file counts."""
+    findings = []
+    for caller, target in calls:
+        if not owners.get(caller) or not owners.get(target):
+            findings.append(["check-owner", caller, target])
+        elif owners[caller] != owners[target] and target not in public:
+            findings.append(["private-dependency", caller, target])
+    for name in sorted(set(public) - set(approved)):
+        findings.append(["unexpected-export", name])
+    return findings
+
+
 def simplification(obligations, *, lower_cost, authorized):
     """Facts describe obligations that would be lost, not just text matches."""
     checks = {"callers", "dynamic", "contract", "data", "recovery", "cleanup"}

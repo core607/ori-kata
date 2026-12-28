@@ -2,9 +2,38 @@
 import json
 import os
 import subprocess
+import shutil
+import sys
 from pathlib import Path
 
 from . import rules
+
+
+def label_command(root, *, source, include, launch):
+    """Run a fixed sample in the checkout and again from only the packaged files."""
+    checkout, bundle = root / "checkout", root / "bundle"
+    script = checkout / source
+    script.parent.mkdir(parents=True)
+    script.write_text(
+        "from pathlib import Path\n"
+        "label = Path(__file__).with_name('label.txt')\n"
+        "print(label.read_text() if label.is_file() else 'missing-template')\n",
+        encoding="utf-8",
+    )
+    script.with_name("label.txt").write_text("printed", encoding="utf-8")
+    for name in include:
+        target = bundle / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(checkout / name, target)
+
+    def run(folder, entry):
+        if not (folder / entry).is_file():
+            return "missing-entry"
+        return subprocess.check_output(
+            [sys.executable, "-I", "-B", "-S", entry], cwd=folder, text=True, timeout=10,
+        ).strip()
+
+    return [run(checkout, source), run(bundle, launch)]
 
 
 class Sandbox:

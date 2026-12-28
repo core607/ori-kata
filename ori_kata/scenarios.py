@@ -1,7 +1,7 @@
 """Observations are derived by calling the candidate. Expectations stay separate."""
 from . import rules
 from .publication import Block, check_target
-from .fixtures import Sandbox, Store, issue, migration, publish
+from .fixtures import Sandbox, Store, issue, label_command, migration, publish
 
 
 # Fixture contracts are deliberately not derived from the profile under test.
@@ -235,6 +235,29 @@ def examples(project, profile, scratch):
         facts = dict(revision=revision, report={}, required=False, independent_available=True,
                      independent_wanted=wanted, independent_authorized=authorized)
         yield "S14", facts, "advisory-gap", rules.review_action(**facts)
+
+    owners = {"print": "labels", "format": "labels", "notify": "mail"}
+    for caller, target, public, expected in (
+        ("print", "format", ["print"], []),
+        ("notify", "print", ["print"], []),
+        ("notify", "format", ["print"], [["private-dependency", "notify", "format"]]),
+        ("notify", "format", ["print", "format"], [["unexpected-export", "format"]]),
+        ("plugin", "format", ["print"], [["check-owner", "plugin", "format"]]),
+    ):
+        facts = dict(owners=owners, calls=[[caller, target]], public=public, approved=["print"])
+        yield "S14", facts, expected, rules.boundary_findings(**facts)
+
+    # Hold the working source constant across the three relocation cases.
+    old, moved, template = "print.py", "labels/print.py", "labels/label.txt"
+    for i, (source, include, launch, expected) in enumerate((
+        (old, [old, "label.txt"], old, "printed"),
+        (moved, [moved, template], moved, "printed"),
+        (moved, [moved, template], old, "missing-entry"),
+        (moved, [moved], moved, "missing-template"),
+    )):
+        facts = dict(source=source, include=include, launch=launch)
+        observed = label_command(scratch / f"labels-{i}", **facts)
+        yield "S14", facts, ["printed", expected], observed
 
     cleared = dict(callers=False, dynamic=False, contract=False, data=False,
                    recovery=False, cleanup=False)
