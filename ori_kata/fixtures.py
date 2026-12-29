@@ -192,3 +192,53 @@ def cleanup_trial(root, *, change, **facts):
     remaining = {p.name: "link" if p.is_symlink() else p.read_text(encoding="ascii")
                  for p in root.iterdir()}
     return [action, remaining]
+
+
+def export_trial(root, *, variant):
+    """Run fixed synthetic export entries in isolation, observing the engine even on failure."""
+    root.mkdir()
+    old = """total = 0
+def export(n):
+    global total
+    calls.append(__name__)
+    if n < 0:
+        return "error"
+    total += n
+    return total
+"""
+    new = """def export(n):
+    calls.append(__name__)
+    return n if n >= 0 else "error"
+"""
+    modules = {}
+    routes = {"legacy": "old"}
+    if variant != "before":
+        routes = {"export": "new", "legacy": "adapter"}
+        modules["new"] = new
+        modules["adapter"] = "from new import export\n"
+    if variant in ("before", "fallback", "dormant"):
+        modules["old"] = old
+    if variant == "fallback":
+        modules["adapter"] = ("import new, old\n"
+                              "def export(n):\n    return (new if n >= 0 else old).export(n)\n")
+    if variant == "before":
+        routes["experimental"] = "old"
+    for name, source in modules.items():
+        (root / f"{name}.py").write_text("from trace_log import calls\n" + source)
+    (root / "trace_log.py").write_text("calls = []\n")
+    command = """
+import importlib, json, sys
+sys.path.insert(0, '.')
+from trace_log import calls
+routes = json.loads(sys.argv[1])
+observed = {}
+for entry in ('export', 'legacy', 'experimental'):
+    if entry in routes:
+        run = importlib.import_module(routes[entry]).export
+        calls.clear()
+        observed[entry] = [run(3), run(3), run(-1), list(calls)]
+print(json.dumps(observed))
+"""
+    observed = subprocess.check_output(
+        [sys.executable, "-I", "-B", "-S", "-c", command, json.dumps(routes)], cwd=root, timeout=10)
+    return [json.loads(observed), (root / "old.py").exists()]

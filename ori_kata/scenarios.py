@@ -357,3 +357,43 @@ def examples(project, profile, scratch):
         facts = {**scratch_item, **update}
         observed = fixtures.cleanup_trial(scratch / f"cleanup-{i}", **facts)
         yield "S17", facts, [action, remaining], observed
+
+    part = dict(major=True, authorized=True, value=True, fit=True, quality=True, verified=True)
+    for update, decision in (
+        ({}, "rebuild-with-proven-part"),
+        (dict(value=False), "rebuild"),
+        (dict(fit=False), "rebuild"),
+        (dict(quality=False), "rebuild"),
+        (dict(verified=None), "rebuild"),
+        (dict(major=False), "local-change"),
+        (dict(major=None), "check-scope"),
+        (dict(authorized=False), "report-only"),
+    ):
+        facts = {**part, **update}
+        yield "S18", facts, decision, rules.implementation_scope(**facts)
+
+    path = dict(authorized=True, required=False, broken=False, temporary_consumer=False, exit_known=False)
+    for update, decision in (
+        ({}, "retire-and-verify"),
+        (dict(broken=True), "retire-and-verify"),
+        (dict(required=True, broken=True), "repair-or-replace"),
+        (dict(required=True), "preserve"),
+        (dict(required=None), "investigate"),
+        (dict(temporary_consumer=None), "investigate"),
+        (dict(temporary_consumer=True), "define-exit"),
+        (dict(temporary_consumer=True, exit_known=True), "bridge"),
+        (dict(authorized=False), "report-only"),
+    ):
+        facts = {**path, **update}
+        yield "S18", facts, decision, rules.retire_path(**facts)
+
+    old = [3, 6, "error", ["old"] * 3]
+    new = [3, 3, "error", ["new"] * 3]
+    for variant, entries, packaged in (
+        ("before", {"legacy": old, "experimental": [9, 12, "error", ["old"] * 3]}, True),
+        ("rebuilt", {"export": new, "legacy": new}, False),
+        ("fallback", {"export": new, "legacy": [3, 3, "error", ["new", "new", "old"]]}, True),
+        ("dormant", {"export": new, "legacy": new}, True),
+    ):
+        observed = fixtures.export_trial(scratch / f"exports-{variant}", variant=variant)
+        yield "S18", dict(variant=variant), [entries, packaged], observed
