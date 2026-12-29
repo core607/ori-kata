@@ -11,6 +11,12 @@ For a design change, check whether the need and assumptions still hold. Trace ac
 
 For any changed setting, follow variable business values, environment settings and policy to their real owner; flag hard-coded copies, including constants and fallback defaults. Give the failing input or configuration change.
 
+## Check what survived the change
+
+For a major architecture or requirements shift or full refactor, expect a fresh design and complete rebuild of the affected module, not an old engine hidden behind a new interface. Require specific value, fit with the new contract and dependency direction, maintainable quality and relevant passing tests for each reused part. A small repair should not rewrite unrelated modules.
+
+Trace obsolete or unusable paths through dynamic registration, configuration, flags, examples, tests and documentation. Flag confirmed leftovers in scope. Verify required broken capabilities were repaired or replaced rather than dropped. Check external consumers, existing data, migration, rollback and regression coverage. Temporary compatibility needs a concrete consumer and exit criterion. Demand evidence that the new route handles real calls and the retired implementation is gone, not merely disabled.
+
 ## Trace the boundary, not the directory count
 
 When a change introduces a responsibility, crosses a module boundary, moves files or calls for a structure review:

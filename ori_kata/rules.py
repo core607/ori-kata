@@ -219,3 +219,29 @@ def cleanup_action(*, request, authorized, origin, in_use, retention, rebuildabl
             or rebuildable is not True or boundary != "private" or same_item is not True):
         return "keep"
     return "remove-and-verify"
+
+
+def implementation_scope(*, major, authorized, value, fit, quality, verified):
+    """A reuse exception concerns one component, not the whole replacement."""
+    if authorized is not True:
+        return "report-only"
+    if major is False:
+        return "local-change"
+    if major is not True:
+        return "check-scope"
+    if all(test is True for test in (value, fit, quality, verified)):
+        return "rebuild-with-proven-part"
+    return "rebuild"
+
+
+def retire_path(*, authorized, required, broken, temporary_consumer, exit_known):
+    """Assess an obsolete candidate after checking indirect obligations."""
+    if authorized is not True:
+        return "report-only"
+    if required is True and broken is True:
+        return "repair-or-replace"
+    if temporary_consumer is True:
+        return "bridge" if exit_known is True else "define-exit"
+    if required is False and temporary_consumer is False:
+        return "retire-and-verify"
+    return "preserve" if required is True else "investigate"

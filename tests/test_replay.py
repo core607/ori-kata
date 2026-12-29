@@ -33,14 +33,31 @@ class ReplayTest(unittest.TestCase):
 
     def test_previous_scope_reports_new_cases_without_weakening_current_scope(self):
         previous = copy.deepcopy(self.control)
-        del previous["limits"]["S17"]
+        del previous["limits"]["S18"]
         for project in previous["projects"].values():
-            project["cases"] = [row for row in project["cases"] if row["scenario"] != "S17"]
+            project["cases"] = [row for row in project["cases"] if row["scenario"] != "S18"]
         changes = list(violations(self.control, previous))
         self.assertTrue(changes)
-        self.assertTrue(all("S17" in item and "added or missing" in item for item in changes))
+        self.assertTrue(all("S18" in item and "added or missing" in item for item in changes))
         with self.assertRaises(ValueError):
             list(violations(previous))
+
+    def test_retired_code_visible_despite_equal_outputs(self):
+        trial = fixtures.export_trial
+        for fault in ("fallback", "dormant"):
+            def substitute(root, *, variant):
+                return trial(root, variant=fault if variant == "rebuilt" else variant)
+
+            with self.subTest(fault=fault), patch.object(fixtures, "export_trial", substitute):
+                candidate = run()
+                self.assertTrue(list(violations(candidate)))
+                for project in candidate["projects"].values():
+                    row, = [case for case in project["cases"] if not case["match"]]
+                    self.assertEqual(row["inputs"], {"variant": "rebuilt"})
+                    entries, packaged = row["observed"]
+                    self.assertTrue(packaged)
+                    self.assertEqual(entries["legacy"][:3], row["expected"][0]["legacy"][:3])
+                    self.assertEqual(entries["legacy"][3][-1], "old" if fault == "fallback" else "new")
 
     def test_cleanup_faults_visible_without_history(self):
         decide = rules.cleanup_action
@@ -122,6 +139,8 @@ class ReplayTest(unittest.TestCase):
     def test_policy_faults(self):
         # Each mutation has to be visible in both projects, not just the process status.
         for name, output, scenario in [
+            ("implementation_scope", "rebuild-with-proven-part", "S18"),
+            ("retire_path", "retire-and-verify", "S18"),
             ("simplification", "change-and-verify", "S15"),
             ("boundary_findings", [], "S14"),
             ("review_action", "reuse-and-verify", "S14"),
