@@ -1,6 +1,7 @@
 """Synthetic adapters for isolated, non-production tests."""
 import json
 import os
+import stat
 import subprocess
 import shutil
 import sys
@@ -167,19 +168,22 @@ def cleanup_trial(root, *, change, **facts):
     item, proof = root / "scratch", root / "evidence"
     proof.write_bytes(b"keep")
     item.write_bytes(b"work")
-    original = item.lstat()
-    if change == "replacement":
-        other = root / "other"
-        other.write_bytes(b"user")
-        other.replace(item)
-    elif change == "symlink":
-        item.unlink()
-        item.symlink_to(proof)
-    elif change == "alias":
-        os.link(item, root / "shared")
+    # Pin the original inode across replacement; an unlink can recycle it immediately.
+    with item.open("rb") as pinned:
+        original = os.fstat(pinned.fileno())
+        if change == "replacement":
+            other = root / "other"
+            other.write_bytes(b"user")
+            other.replace(item)
+        elif change == "symlink":
+            item.unlink()
+            item.symlink_to(proof)
+        elif change == "alias":
+            os.link(item, root / "shared")
 
-    current = item.lstat()
-    same = os.path.samestat(original, current) and current.st_nlink == 1
+        current = item.lstat()
+        same = (stat.S_ISREG(current.st_mode) and current.st_nlink == 1
+                and os.path.samestat(original, current))
     action = rules.cleanup_action(same_item=same, **facts)
     if action == "remove-and-verify":
         item.unlink()
