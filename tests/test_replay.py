@@ -33,14 +33,33 @@ class ReplayTest(unittest.TestCase):
 
     def test_previous_scope_reports_new_cases_without_weakening_current_scope(self):
         previous = copy.deepcopy(self.control)
-        del previous["limits"]["S16"]
+        del previous["limits"]["S17"]
         for project in previous["projects"].values():
-            project["cases"] = [row for row in project["cases"] if row["scenario"] != "S16"]
+            project["cases"] = [row for row in project["cases"] if row["scenario"] != "S17"]
         changes = list(violations(self.control, previous))
         self.assertTrue(changes)
-        self.assertTrue(all("S16" in item and "added or missing" in item for item in changes))
+        self.assertTrue(all("S17" in item and "added or missing" in item for item in changes))
         with self.assertRaises(ValueError):
             list(violations(previous))
+
+    def test_cleanup_faults_visible_without_history(self):
+        decide = rules.cleanup_action
+        for key, forced in (("authorized", True), ("request", "cleanup"),
+                            ("same_item", True), ("retention", "released"),
+                            ("in_use", False), ("origin", "task"),
+                            ("rebuildable", True), ("boundary", "private")):
+            with self.subTest(key=key), patch.object(
+                rules, "cleanup_action", side_effect=lambda **facts: decide(**{**facts, key: forced})
+            ):
+                candidate = run()
+                self.assertTrue(list(violations(candidate)))
+                for project in candidate["projects"].values():
+                    failures = [row for row in project["cases"] if row["scenario"] == "S17"
+                                and not row["match"]]
+                    self.assertTrue(failures)
+                    for row in failures:
+                        self.assertIn("scratch", row["expected"][1])
+                        self.assertNotIn("scratch", row["observed"][1])
 
     def test_design_mutations_fail_without_history(self):
         route = rules.design_action

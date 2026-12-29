@@ -208,3 +208,14 @@ def design_evidence(*, reviewer, current, independent_input, assesses_need, asse
     if reviewer == "independent" and independent_input is True:
         return "independent-assessment"
     return "unverified"
+
+
+def cleanup_action(*, request, authorized, origin, in_use, retention, rebuildable,
+                   boundary, same_item):
+    """One scratch item at the point of use. A task state is not an authorization."""
+    if request not in ("closeout", "cleanup") or authorized is not True:
+        return "report-only"
+    if (origin != "task" or in_use is not False or retention != "released"
+            or rebuildable is not True or boundary != "private" or same_item is not True):
+        return "keep"
+    return "remove-and-verify"

@@ -10,11 +10,13 @@ ROOT = Path(__file__).resolve().parents[1]
 class PublishingTest(unittest.TestCase):
     def test_document_links(self):
         graph = inspect(ROOT)
-        self.assertEqual(len(graph), 9)
+        self.assertEqual(len(graph), 10)
         self.assertEqual(closure(graph, "architecture-design"), {"architecture-design"})
+        self.assertEqual(closure(graph, "task-cleanup"), {"task-cleanup"})
         for example in ("single", "workspace"):
             entry = (ROOT / "examples" / example / "AGENTS.md").read_text(encoding="utf8")
             self.assertIn(f"(../../{SKILLS}/architecture-design/SKILL.md)", entry)
+            self.assertIn(f"(../../{SKILLS}/task-cleanup/SKILL.md)", entry)
         self.assertEqual({name: deps for name, deps in graph.items() if deps},
                          {"delivery-check": {"publication-safety"}})
         for name in graph:
