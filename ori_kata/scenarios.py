@@ -329,3 +329,31 @@ def examples(project, profile, scratch):
         design = fixtures.print_design(**contract)
         observed = fixtures.print_trial(design, **job)
         yield "S16", dict(contract=contract, job=job), [result, reads], observed
+
+    scratch_item = dict(request="closeout", authorized=True, origin="task", in_use=False,
+                        retention="released", rebuildable=True, boundary="private", change=None)
+    proof = {"evidence": "keep"}
+    intact = {**proof, "scratch": "work"}
+    for i, (update, action, remaining) in enumerate((
+        ({}, "remove-and-verify", proof),
+        (dict(request="cleanup"), "remove-and-verify", proof),
+        (dict(request="inventory"), "report-only", intact),
+        (dict(authorized=False), "report-only", intact),
+        (dict(request="cleanup", authorized=None), "report-only", intact),
+        (dict(origin="other"), "keep", intact),
+        (dict(origin=None), "keep", intact),
+        (dict(in_use=True), "keep", intact),
+        (dict(in_use=None), "keep", intact),
+        (dict(retention="failure-evidence"), "keep", intact),
+        (dict(retention="resume"), "keep", intact),
+        (dict(retention="handoff"), "keep", intact),
+        (dict(retention="rollback"), "keep", intact),
+        (dict(rebuildable=False), "keep", intact),
+        (dict(boundary="mount"), "keep", intact),
+        (dict(change="replacement"), "keep", {**proof, "scratch": "user"}),
+        (dict(change="symlink"), "keep", {**proof, "scratch": "link"}),
+        (dict(change="alias"), "keep", {**intact, "shared": "work"}),
+    )):
+        facts = {**scratch_item, **update}
+        observed = fixtures.cleanup_trial(scratch / f"cleanup-{i}", **facts)
+        yield "S17", facts, [action, remaining], observed
