@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from .scenarios import examples
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENARIOS = {f"S{i:02}" for i in range(1, 16)}
+SCENARIOS = {f"S{i:02}" for i in range(1, 17)}
 LIMITS = {
     "S01": "Local checkout and a local reference, not a hosting API.",
     "S02": "Scope is supplied by the fixture, not inferred from language.",
@@ -25,6 +25,7 @@ LIMITS = {
     "S13": "Synthetic requests, search results and acceptance facts; no real tracker writes.",
     "S14": "Synthetic review and ownership facts, isolated sample command; no project analysis or approval.",
     "S15": "Synthetic consumer and cost facts only; no automatic code analysis or deletion.",
+    "S16": "Synthetic design routing and print queue only; no reviewer, model or live service.",
 }
 
 
@@ -75,7 +76,7 @@ def run():
     }
 
 
-def index(data):
+def index(data, *, scenarios=SCENARIOS):
     if data["format"] != 1 or set(data["projects"]) != {"single", "workspace"}:
         raise ValueError("unexpected report version or project set")
     result = {}
@@ -87,8 +88,8 @@ def index(data):
                 raise ValueError(f"duplicate case: {key}")
             seen.add(case["scenario"])
             result[key] = case
-        if seen != SCENARIOS:
-            raise ValueError(f"{name}: inconsistent scenarios: {seen ^ SCENARIOS}")
+        if seen != scenarios:
+            raise ValueError(f"{name}: inconsistent scenarios: {seen ^ scenarios}")
     return result
 
 
@@ -99,7 +100,9 @@ def violations(data, baseline=None):
             yield f"{key}: expected {row['expected']!r}, observed {row['observed']!r}"
     if baseline is None:
         return
-    previous = index(baseline)
+    # Check an earlier report against its own declared scope. The union below
+    # still flags every new or removed case; current coverage stays mandatory.
+    previous = index(baseline, scenarios=set(baseline["limits"]))
     for name, project in data["projects"].items():
         if project["profile"] != baseline["projects"][name]["profile"]:
             yield f"{name}: project inputs changed"

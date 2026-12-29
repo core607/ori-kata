@@ -129,3 +129,33 @@ def migration(path, actions):
         row = json.loads(path.read_text(encoding="utf-8"))
         title = row["title"] if row["version"] == 1 else row["name"]
     return {"read": title, "unchanged": path.read_bytes() == legacy.encode()}
+
+
+def print_design(*, eligibility, lookup_required, already_met):
+    """The submitter alone knows current eligibility. A lookup reads only current state."""
+    if already_met:
+        return "reuse"
+    if eligibility == "at-run":
+        return "lookup"
+    if eligibility == "accepted-offline":
+        return "resolve-conflict" if lookup_required else "receipt"
+    return "check-timing"
+
+
+def print_trial(design, *, accepted, current):
+    """Run one queued job; observe the return dependency even if the outcome agrees."""
+    if design not in ("lookup", "receipt"):
+        return ["no-execution", []]
+    reads = []
+
+    def lookup():
+        reads.append("submitter")
+        if current is None:
+            raise TimeoutError
+        return current
+
+    try:
+        permitted = lookup() if design == "lookup" else accepted
+    except TimeoutError:
+        return ["unavailable", reads]
+    return ["print" if permitted else "denied", reads]

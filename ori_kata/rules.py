@@ -184,3 +184,27 @@ def simplification(obligations, *, lower_cost, authorized):
             or any(value is not False for value in obligations.values())):
         return "investigate"
     return "change-and-verify" if authorized is True else "report-only"
+
+
+def design_action(*, request, design_choice, settled, authorized, available):
+    """Route a design question; neither a review request nor a self-check is approval."""
+    if request == "file" or design_choice is False:
+        return "normal-scope"
+    if settled is not True:
+        return "compare-read-only"
+    if request != "develop":
+        return "reassess-read-only"
+    if authorized is True and available is True:
+        return "request-independent-read-only"
+    return "self-check-with-gap"
+
+
+def design_evidence(*, reviewer, current, independent_input, assesses_need, assesses_solution):
+    """Classify a received assessment, not the intent to request one or its verdict."""
+    if current is not True or assesses_need is not True or assesses_solution is not True:
+        return "incomplete"
+    if reviewer == "author":
+        return "self-check-with-gap"
+    if reviewer == "independent" and independent_input is True:
+        return "independent-assessment"
+    return "unverified"

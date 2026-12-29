@@ -12,11 +12,11 @@ Read the project's task mode and authority first. A discussion, estimate or read
 - **Issue mode**: associate the work with an Issue before implementation. Verify a supplied reference or search by outcome, affected behavior and prior names. Reuse an applicable open task. If results conflict, are unavailable or only a terminal match exists, resolve that specific uncertainty; do not duplicate or silently switch modes. If no match exists and filing is authorized, check disclosure, create one and read it back. If filing is unavailable, report what is missing.
 - **Lightweight mode**: use the agreed request and acceptance criteria directly. No Issue, plan file or shadow tracker is required. An explicit filing request still follows the authorized lookup and filing path.
 
-For a task, capture **background, goal, observable acceptance and limits**. Keep implementation choices open unless a constraint was agreed. Planning is optional; revise the approach as evidence changes.
+For a task, capture **background, goal, observable acceptance and limits**. Keep implementation choices open unless a constraint was agreed. Planning is optional; revise the approach as evidence changes. During implementation, take variable business values, environment settings and policy from their authoritative sources; never hard-code them.
 
 ## Split only for independent outcomes
 
-Keep a small repair together with its test. For independent outcomes, identify dependencies, base, owner and acceptance per outcome. Parallelize only where useful and permitted. A task may span several changes and a change may contribute to several tasks. There is no one-to-one assignment to workers.
+Keep one owner for the integrated outcome. Carry forward the design constraints and failure examples each part must satisfy, not a fixed sequence of edits. Keep a small repair together with its test. For independent outcomes, identify dependencies, base, owner and acceptance per outcome. Parallelize only where useful and permitted. A task may span several changes and a change may contribute to several tasks. There is no one-to-one assignment to workers.
 
 Include necessary related fixes within scope. Report unrelated findings separately without automatically filing or fixing them. Isolate a blocked decision and continue independent work. Do not request approval again for a settled choice.
 
