@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from ori_kata import rules
+from ori_kata import fixtures, rules
 from ori_kata.__main__ import ROOT, SCENARIOS, index, load_profile, run, violations
 from ori_kata.fixtures import Sandbox, Store
 
@@ -30,6 +30,48 @@ class ReplayTest(unittest.TestCase):
 
     def test_repeatable(self):
         self.assertEqual(list(violations(run(), self.control)), [])
+
+    def test_previous_scope_reports_new_cases_without_weakening_current_scope(self):
+        previous = copy.deepcopy(self.control)
+        del previous["limits"]["S16"]
+        for project in previous["projects"].values():
+            project["cases"] = [row for row in project["cases"] if row["scenario"] != "S16"]
+        changes = list(violations(self.control, previous))
+        self.assertTrue(changes)
+        self.assertTrue(all("S16" in item and "added or missing" in item for item in changes))
+        with self.assertRaises(ValueError):
+            list(violations(previous))
+
+    def test_design_mutations_fail_without_history(self):
+        route = rules.design_action
+        classify = rules.design_evidence
+        for module, name, fault, expected in (
+            (rules, "design_evidence", lambda **facts: classify(**dict(facts, reviewer="independent")),
+             "self-check-with-gap"),
+            (fixtures, "print_design", lambda **facts: "lookup", "receipt"),
+            (fixtures, "print_design", lambda **facts: "receipt", "lookup"),
+            (rules, "design_action", lambda **facts: route(**dict(facts, authorized=True)),
+             "self-check-with-gap"),
+            (rules, "design_action", lambda **facts: route(**dict(facts, available=True)),
+             "self-check-with-gap"),
+        ):
+            with self.subTest(name=name, expected=expected), patch.object(module, name, side_effect=fault):
+                candidate = run()
+                self.assertTrue(list(violations(candidate)))
+                for project in candidate["projects"].values():
+                    failures = [row for row in project["cases"] if not row["match"]]
+                    self.assertTrue(any(row["scenario"] == "S16" and row["expected"] == expected
+                                        for row in failures))
+
+    def test_return_dependency_visible_even_when_printing_succeeds(self):
+        trial = fixtures.print_trial
+        with patch.object(fixtures, "print_trial",
+                          side_effect=lambda design, **job: trial("lookup", **job)):
+            candidate = run()
+        for project in candidate["projects"].values():
+            self.assertTrue(any(row["scenario"] == "S16" and row["expected"] == ["print", []]
+                                and row["observed"] == ["print", ["submitter"]] and not row["match"]
+                                for row in project["cases"]))
 
     def test_bad_profile(self):
         with TemporaryDirectory() as tmp:

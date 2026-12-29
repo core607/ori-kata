@@ -7,6 +7,7 @@ description: Verify changed behavior and distinguish actual, simulated and missi
 
 Use the project's declared checks for the affected surface. Establish a baseline, candidate revision, input and expected observation. Exercise a real entry point when available, and a negative case that would have caught the regression. Keep synthetic evidence separate.
 
+- Design constraints: exercise the integrated path against the original acceptance case and a counterexample that distinguishes the chosen design from the rejected one. Observe actual calls and, where applicable, vary the authoritative setting without editing code. Reconsider assumptions contradicted by the result.
 - Writes: observe the authoritative record from a fresh reader. Verify stale input, lost responses, retries and revocation. After an ambiguous reply, reconcile by operation identity before retrying; do not infer failure from silence.
 - Visibility: verify access at the point of use under the current identity. Test an unauthorized view as well as the intended account without exposing another person's data.
 - Failures: check what the caller can distinguish, including cancellation versus a separate cleanup error. Observe background work stopping and required resources remaining available until their last consumer finishes.

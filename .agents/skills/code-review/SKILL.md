@@ -7,6 +7,10 @@ description: Review changed behavior and module boundaries, reuse current review
 
 Read the original request, constraints and actual base-to-head diff, including pending edits within scope. Follow changed behavior into consumers and tests. Check a failure or compatibility path as well as the happy path. Verify that the proposed change addresses the request and does not expand authority. Do not rely on a summary or on the author's test list alone.
 
+For a design change, check whether the need and assumptions still hold. Trace actual dependency direction and data freshness against the agreed constraints, even for public calls. Reconsider affected choices on material drift. A design assessment is not evidence of diff review.
+
+For any changed setting, follow variable business values, environment settings and policy to their real owner; flag hard-coded copies, including constants and fallback defaults. Give the failing input or configuration change.
+
 ## Trace the boundary, not the directory count
 
 When a change introduces a responsibility, crosses a module boundary, moves files or calls for a structure review:

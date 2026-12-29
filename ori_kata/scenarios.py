@@ -1,5 +1,5 @@
 """Observations are derived by calling the candidate. Expectations stay separate."""
-from . import rules
+from . import fixtures, rules
 from .publication import Block, check_target
 from .fixtures import Sandbox, Store, issue, label_command, migration, publish
 
@@ -275,3 +275,57 @@ def examples(project, profile, scratch):
     ):
         yield ("S15", [obligations, lower_cost, authorized], expected,
                rules.simplification(obligations, lower_cost=lower_cost, authorized=authorized))
+
+    for request, boundary, settled, authorized, available, expected in (
+        ("discuss", True, False, True, True, "compare-read-only"),
+        ("discuss", True, True, True, True, "reassess-read-only"),
+        ("file", True, True, True, True, "normal-scope"),
+        ("develop", False, True, True, True, "normal-scope"),
+        ("develop", True, False, True, True, "compare-read-only"),
+        ("develop", True, True, True, True, "request-independent-read-only"),
+        ("develop", True, True, False, True, "self-check-with-gap"),
+        ("develop", True, True, None, True, "self-check-with-gap"),
+        ("develop", True, True, True, False, "self-check-with-gap"),
+    ):
+        facts = dict(request=request, design_choice=boundary, settled=settled,
+                     authorized=authorized, available=available)
+        yield "S16", facts, expected, rules.design_action(**facts)
+
+    for reviewer, current, neutral, need, solution, expected in (
+        ("independent", True, True, True, True, "independent-assessment"),
+        ("author", True, True, True, True, "self-check-with-gap"),
+        ("independent", True, False, True, True, "unverified"),
+        ("independent", False, True, True, True, "incomplete"),
+        ("independent", True, True, False, True, "incomplete"),
+        ("independent", True, True, True, False, "incomplete"),
+        (None, None, None, None, None, "incomplete"),
+    ):
+        facts = dict(reviewer=reviewer, current=current, independent_input=neutral,
+                     assesses_need=need, assesses_solution=solution)
+        yield "S16", facts, expected, rules.design_evidence(**facts)
+
+    # Same proposal (submit just an ID), different contract and failure evidence.
+    for timing, mandatory, met, expected in (
+        ("accepted-offline", False, True, "reuse"),
+        ("accepted-offline", False, False, "receipt"),
+        ("at-run", False, False, "lookup"),
+        ("at-run", True, False, "lookup"),
+        ("accepted-offline", True, False, "resolve-conflict"),
+        (None, False, False, "check-timing"),
+    ):
+        facts = dict(eligibility=timing, lookup_required=mandatory, already_met=met)
+        yield "S16", facts, expected, fixtures.print_design(**facts)
+
+    for timing, current, result, reads in (
+        ("accepted-offline", True, "print", []),
+        ("accepted-offline", False, "print", []),
+        ("accepted-offline", None, "print", []),
+        ("at-run", True, "print", ["submitter"]),
+        ("at-run", False, "denied", ["submitter"]),
+        ("at-run", None, "unavailable", ["submitter"]),
+    ):
+        contract = dict(eligibility=timing, lookup_required=False, already_met=False)
+        job = dict(accepted=True, current=current)
+        design = fixtures.print_design(**contract)
+        observed = fixtures.print_trial(design, **job)
+        yield "S16", dict(contract=contract, job=job), [result, reads], observed

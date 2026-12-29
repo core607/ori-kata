@@ -11,6 +11,7 @@ Start with the [project scope](README.md). Read the [baseline](docs/research/bas
 
 ## Route a task
 
+- Start [architecture-design](.agents/skills/architecture-design/SKILL.md) at the first design question, even in read-only discussion. Reassess the need and whole proposal before implementation, including direct requests. Revisit material changes, not routine local fixes. Use scope and simplification checks for alternatives; carry constraints into task splits, diff review, verification and any affected decisions. This adds no approval or permission to delegate.
 - **Task mode: Issue.** Use [task-management](.agents/skills/task-management/SKILL.md). For development, verify or find a matching Issue before coding; file one only if needed and authorized. Link contributions without auto-closing, then confirm acceptance after merge. Discussion and read-only review do not open tasks.
 
 - For review or a change in scope use [review-scope](.agents/skills/review-scope/SKILL.md).
