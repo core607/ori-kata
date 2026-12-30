@@ -242,3 +242,37 @@ print(json.dumps(observed))
     observed = subprocess.check_output(
         [sys.executable, "-I", "-B", "-S", "-c", command, json.dumps(routes)], cwd=root, timeout=10)
     return [json.loads(observed), (root / "old.py").exists()]
+
+
+def sync_trial(root, steps):
+    """Install only the command. Every step restarts it with a fresh environment."""
+    root.mkdir()
+    command = root / "sync.py"
+    shutil.copyfile(Path(__file__).with_name("sync_sample.py"), command)
+    for reference, label, upstream in steps:
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-S", command.name, reference, upstream],
+            cwd=root, env={"LABEL": label} if label else {}, text=True, capture_output=True, timeout=10)
+        counter = root / "count"
+        yield [result.returncode, result.stdout.strip(), result.stderr.strip(),
+               counter.read_text() if counter.exists() else None]
+
+
+class SearchView:
+    """Drive request callbacks in arbitrary order without a browser."""
+    def __init__(self):
+        self.current = None
+
+    def start(self, query):
+        request = (query, object())
+        self.current = request
+        self.state = "pending"
+        return request
+
+    def complete(self, request, payload):
+        if request != self.current:
+            return
+        if not isinstance(payload, list) or not all(isinstance(item, str) for item in payload):
+            self.state = "error"
+        else:
+            self.state = payload or "empty"

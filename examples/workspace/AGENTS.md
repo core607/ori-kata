@@ -2,7 +2,9 @@
 
 Task mode: lightweight. Follow [task management](../../.agents/skills/task-management/SKILL.md).
 
-Use [architecture design](../../.agents/skills/architecture-design/SKILL.md) during design discussion and reassess the proposal before coding. Discussion alone never starts work.
+Use [architecture design](../../.agents/skills/architecture-design/SKILL.md) during design or technology selection and reassess the proposal before coding. Discussion alone never starts work.
+
+Use [production readiness](../../.agents/skills/production-readiness/SKILL.md) for affected failure handling or runtime behavior and [frontend engineering](../../.agents/skills/frontend-engineering/SKILL.md) for UI decisions and affected interactions. Keep small visual fixes local.
 
 Start with [scope](../../.agents/skills/review-scope/SKILL.md). For a diff or defect use [code review](../../.agents/skills/code-review/SKILL.md). For a repair use the same [verification](../../.agents/skills/verify-change/SKILL.md) and [delivery](../../.agents/skills/delivery-check/SKILL.md) procedures as other projects.
 
