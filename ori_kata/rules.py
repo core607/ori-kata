@@ -245,3 +245,15 @@ def retire_path(*, authorized, required, broken, temporary_consumer, exit_known)
     if required is False and temporary_consumer is False:
         return "retire-and-verify"
     return "preserve" if required is True else "investigate"
+
+
+def choose_reader(options):
+    """Fixture: fit and maintainability are required; compare estimated days over one horizon."""
+    viable = {}
+    for name, facts in options.items():
+        if facts["fits"] is False or facts["maintained"] is False:
+            continue
+        if facts["fits"] is not True or facts["maintained"] is not True:
+            return "verify-support"
+        viable[name] = facts["build"] + facts["upkeep"] + facts["exit"]
+    return min(viable, key=viable.get) if viable else "unresolved"

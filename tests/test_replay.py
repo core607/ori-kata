@@ -42,6 +42,42 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(violations(previous))
 
+    def test_sync_faults_visible_without_history(self):
+        source = (ROOT / "ori_kata" / "sync_sample.py").read_text()
+        for original, broken, step in (
+            ("file=sys.stderr", "file=sys.stdout", "c"),
+            ("type(error).__name__", "str(error)", "d"),
+            ("return 1", "return 0", "a"),
+            ('int(counter.read_text())', '0', "e"),
+        ):
+            with self.subTest(broken=broken), TemporaryDirectory() as tmp:
+                sample = Path(tmp) / "sync_sample.py"
+                self.assertEqual(source.count(original), 1)
+                sample.write_text(source.replace(original, broken))
+                with patch.object(fixtures, "__file__", str(sample)):
+                    report = run()
+                self.assertTrue(list(violations(report)))
+                for project in report["projects"].values():
+                    self.assertTrue(any(row["scenario"] == "S20" and not row["match"]
+                                        and row["inputs"][-1][0] == step for row in project["cases"]))
+
+    def test_query_key_does_not_identify_a_request(self):
+        # Reusing one generation for each query makes an obsolete response look current.
+        def by_query(view, query):
+            view.state = "pending"
+            view.current = query
+            return query
+
+        with patch.object(fixtures.SearchView, "start", by_query):
+            report = run()
+        self.assertTrue(list(violations(report)))
+        for project in report["projects"].values():
+            failures = [row for row in project["cases"] if not row["match"]]
+            self.assertEqual(len(failures), 4)
+            for row in failures:
+                self.assertEqual(row["scenario"], "S21")
+                self.assertEqual(row["inputs"]["queries"], ["a", "b", "a"])
+
     def test_retired_code_visible_despite_equal_outputs(self):
         trial = fixtures.export_trial
         for fault in ("fallback", "dormant"):
@@ -139,6 +175,7 @@ class ReplayTest(unittest.TestCase):
     def test_policy_faults(self):
         # Each mutation has to be visible in both projects, not just the process status.
         for name, output, scenario in [
+            ("choose_reader", "existing", "S19"),
             ("implementation_scope", "rebuild-with-proven-part", "S18"),
             ("retire_path", "retire-and-verify", "S18"),
             ("simplification", "change-and-verify", "S15"),

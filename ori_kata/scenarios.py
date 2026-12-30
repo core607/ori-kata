@@ -397,3 +397,55 @@ def examples(project, profile, scratch):
     ):
         observed = fixtures.export_trial(scratch / f"exports-{variant}", variant=variant)
         yield "S18", dict(variant=variant), [entries, packaged], observed
+
+    # One format, one cost horizon. Existing includes a thin adapter if feasible.
+    readers = {
+        "existing": dict(fits=True, maintained=True, build=0, upkeep=1, exit=1),
+        "standard": dict(fits=True, maintained=True, build=2, upkeep=1, exit=0),
+        "library": dict(fits=True, maintained=True, build=1, upkeep=2, exit=2),
+        "custom": dict(fits=True, maintained=True, build=1, upkeep=6, exit=1),
+    }
+    for changes, expected in (
+        ({}, "existing"),
+        ({"existing": {"fits": False}}, "standard"),
+        ({"existing": {"upkeep": 7}}, "standard"),
+        ({"existing": {"exit": 7}}, "standard"),
+        ({"existing": {"fits": False}, "standard": {"fits": False}}, "library"),
+        ({"existing": {"fits": False}, "standard": {"fits": False},
+          "library": {"maintained": False}}, "custom"),
+        ({"existing": {"fits": False}, "standard": {"fits": None}}, "verify-support"),
+        ({"existing": {"fits": False}, "standard": {"fits": False},
+          "library": {"maintained": False}, "custom": {"maintained": False}}, "unresolved"),
+    ):
+        facts = {key: row | changes.get(key, {}) for key, row in readers.items()}
+        yield "S19", facts, expected, rules.choose_reader(facts)
+
+    steps = [["a", None, "2"], ["b", "red", "2"], ["c", "red", "offline"],
+             ["d", "red", "private-input"], ["e", "blue", "3"]]
+    expected = [
+        [1, "sync a not-saved check-settings", "sync a configure KeyError", None],
+        [0, "sync b red 2", "", "2"],
+        [1, "sync c not-saved retry-later", "sync c fetch TimeoutError", "2"],
+        [1, "sync d not-saved check-input", "sync d decode ValueError", "2"],
+        [0, "sync e blue 5", "", "5"],
+    ]
+    trial = fixtures.sync_trial(scratch / "installed", steps)
+    for index, (wanted, got) in enumerate(zip(expected, trial, strict=True)):
+        yield "S20", steps[:index + 1], wanted, got
+
+    for queries, arrivals, wanted in (
+        (["a"], [[0, []]], ["empty"]),
+        (["a"], [[0, [1]]], ["error"]),
+        (["a", "b"], [[1, ["new"]], [0, ["old"]]], [["new"], ["new"]]),
+        (["a", "b", "a"], [[0, ["old"]], [2, ["new"]]], ["pending", ["new"]]),
+        (["a", "b", "a"], [[2, ["new"]], [0, ["old"]]], [["new"], ["new"]]),
+        (["a", "b", "a"], [[2, ["new"]], [0, None]], [["new"], ["new"]]),
+        (["a", "b", "a"], [[2, None], [0, ["old"]]], ["error", "error"]),
+    ):
+        view = fixtures.SearchView()
+        requests = [view.start(query) for query in queries]
+        states = []
+        for request, payload in arrivals:
+            view.complete(requests[request], payload)
+            states.append(view.state)
+        yield "S21", dict(queries=queries, arrivals=arrivals), wanted, states
